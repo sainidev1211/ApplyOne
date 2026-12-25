@@ -1,4 +1,5 @@
 {
+  "trailingSlash": false,
   "headers": [
     {
       "source": "/(.*)\\.xml",
@@ -21,16 +22,378 @@
           "value": "text/plain; charset=utf-8"
         }
       ]
+    },
+    {
+      "source": "/login",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/signup",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/complete-profile",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/verify-email",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/forgot-password",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/reset-password",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/auth/callback",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/portal-access/login",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/admin-login",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard/manual",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard/manual/:jobId",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard/automation",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard/subscriptions",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard/ats-checker",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard/settings",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/dashboard/support",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/portal-access",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/admin/campaigns",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/admin/campaigns/:id",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/admin/subscriptions",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/admin/subscriptions/:id",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/jobs/:city/:role",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/internships/:city",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
+        }
+      ]
+    },
+    {
+      "source": "/app-shell.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/blog",
+      "destination": "/blog.html"
+    },
+    {
+      "source": "/jobs",
+      "destination": "/jobs.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html"
+    },
     {
       "source": "/job-application-automation",
       "destination": "/job-application-automation.html"
     },
     {
-      "source": "/((?!.*\\.[\\w]+$).*)",
-      "destination": "/index.html"
+      "source": "/blog/how-to-write-resume-fresher-india",
+      "destination": "/blog/how-to-write-resume-fresher-india.html"
+    },
+    {
+      "source": "/blog/top-hr-interview-questions-and-answers",
+      "destination": "/blog/top-hr-interview-questions-and-answers.html"
+    },
+    {
+      "source": "/blog/how-to-apply-for-tech-jobs-through-applyone",
+      "destination": "/blog/how-to-apply-for-tech-jobs-through-applyone.html"
+    },
+    {
+      "source": "/blog/internship-vs-full-time-what-freshers-should-know",
+      "destination": "/blog/internship-vs-full-time-what-freshers-should-know.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/signup",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/complete-profile",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/verify-email",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/forgot-password",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/reset-password",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/auth/callback",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/portal-access/login",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/admin-login",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/dashboard",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/dashboard/manual",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/dashboard/manual/:jobId",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/dashboard/automation",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/dashboard/subscriptions",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/dashboard/ats-checker",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/dashboard/settings",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/dashboard/support",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/portal-access",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/admin/campaigns",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/admin/campaigns/:id",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/admin/subscriptions",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/admin/subscriptions/:id",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/jobs/:city/:role",
+      "destination": "/app-shell.html"
+    },
+    {
+      "source": "/internships/:city",
+      "destination": "/app-shell.html"
     }
   ]
 }

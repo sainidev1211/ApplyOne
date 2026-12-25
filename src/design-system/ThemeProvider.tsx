@@ -30,7 +30,7 @@ export function ThemeProvider({
     location.pathname === '/terms';
 
   const [theme, setThemeState] = useState<Theme>(
-    () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
+    () => typeof window === 'undefined' ? defaultTheme : (localStorage.getItem(storageKey) as Theme) || defaultTheme
   );
   const [isDark, setIsDark] = useState<boolean>(false);
 

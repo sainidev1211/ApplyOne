@@ -1,11 +1,12 @@
 import React, { useMemo } from 'react';
-import { useParams, Link, Navigate } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { Container } from '@/components/ui/Container';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SEO } from '@/components/shared/SEO';
 import { BlogPostSchema, BreadcrumbsSchema } from '@/components/shared/JsonLd';
 import { BLOG_POSTS, BlogPost } from '@/data/blogPosts';
+import NotFound from '@/pages/NotFound';
 
 /**
  * Renders inline markdown text (bold, links, code, italic) to React elements
@@ -228,7 +229,7 @@ export default function BlogPost() {
   const post = BLOG_POSTS.find((p) => p.slug === slug);
 
   if (!post) {
-    return <Navigate to="/blog" replace />;
+    return <NotFound />;
   }
 
   const relatedPosts = BLOG_POSTS.filter((p) => post.relatedSlugs.includes(p.slug));

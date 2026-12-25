@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import { createContext, useContext, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { APP_METADATA } from '@/config/appConfig';
 
 interface SEOProps {
@@ -7,7 +8,15 @@ interface SEOProps {
   canonical?: string;
   ogType?: string;
   ogImage?: string;
+  indexable?: boolean;
 }
+
+export type SeoMetadata = { title: string; description: string; canonical: string; image: string; ogType: string; robots: string };
+/** Build-time collector. Browser renders have no provider and retain their usual metadata effect. */
+export const SeoCapture = createContext<((metadata: SeoMetadata) => void) | null>(null);
+const SITE_URL = 'https://www.applyone.co.in';
+const PUBLIC_ROBOTS='index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+const PRIVATE_ROBOTS='noindex, nofollow';
 
 export function SEO({
   title,
@@ -15,7 +24,10 @@ export function SEO({
   canonical,
   ogType = 'website',
   ogImage,
+  indexable = true,
 }: SEOProps) {
+  const {pathname}=useLocation();
+  const capture=useContext(SeoCapture);
   const appName = APP_METADATA.name || 'ApplyOne';
 
   /*
@@ -40,16 +52,14 @@ export function SEO({
     APP_METADATA.description ||
     'ApplyOne helps students, freshers, and professionals simplify their job search and manage job applications.';
 
-  const finalUrl =
-    canonical ||
-    (typeof window !== 'undefined'
-      ? 'https://www.applyone.co.in' + window.location.pathname
-      : 'https://www.applyone.co.in/');
-
-  const finalImage =
-    ogImage ||
-    APP_METADATA.ogImage ||
-    'https://www.applyone.co.in/og-image.png';
+  const normalizedPath = pathname.replace(/\/+$/, '') || '/';
+  const finalUrl = canonical || SITE_URL + normalizedPath;
+  const finalImage = new URL(ogImage || APP_METADATA.ogImage || '/logo.png', SITE_URL).href;
+  const privatePage = !indexable || /^\/(dashboard|portal-access|admin(?:-login)?|login|signup|complete-profile|verify-email|forgot-password|reset-password|auth)(?:\/|$)/.test(pathname);
+  const robots=privatePage?PRIVATE_ROBOTS:PUBLIC_ROBOTS;
+  // renderToString synchronously collects page-specific tags while rendering the same
+  // public content used by the client. No browser globals or network requests.
+  capture?.({title:finalTitle,description:finalDesc,canonical:finalUrl,image:finalImage,ogType,robots});
 
   useEffect(() => {
     /*
@@ -109,8 +119,6 @@ export function SEO({
 
     updateMetaTag('name', 'description', finalDesc);
 
-    const privatePage=/^\/(dashboard|portal-access|admin|login|signup|complete-profile|verify-email|forgot-password|reset-password|auth)(?:\/|$)/.test(window.location.pathname);
-    const robots=privatePage?'noindex, nofollow':'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
     updateMetaTag('name','robots',robots);
     updateMetaTag('name','googlebot',privatePage?'noindex, nofollow':'index, follow');
     updateMetaTag('name','bingbot',privatePage?'noindex, nofollow':'index, follow');
@@ -255,6 +263,8 @@ export function SEO({
     finalImage,
     ogType,
     appName,
+    privatePage,
+    robots,
   ]);
 
   return null;

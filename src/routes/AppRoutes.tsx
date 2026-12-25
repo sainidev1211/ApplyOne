@@ -8,6 +8,7 @@ import { LoadingSpinner } from '@/components/ui/States';
 import { useAuthStore } from '@/store/authStore';
 
 // Lazy load pages for chunk optimizations
+const NotFound = lazy(() => import('@/pages/NotFound'));
 const JobAutomationGuide = lazy(() => import('@/pages/JobAutomationGuide'));
 const LandingPage = lazy(() => import('@/pages/LandingPage'));
 const Login = lazy(() => import('@/pages/Login'));
@@ -133,8 +134,8 @@ export function AppRoutes() {
         <Route path="/admin/subscriptions" element={<ProtectedRoute><RoleGuard allowedRoles={['ADMIN']}><AdminSubscriptions /></RoleGuard></ProtectedRoute>} />
         <Route path="/admin/subscriptions/:id" element={<ProtectedRoute><RoleGuard allowedRoles={['ADMIN']}><AdminSubscriptions /></RoleGuard></ProtectedRoute>} />
 
-        {/* Wildcard redirect to Home */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* Keep invalid URLs distinguishable from the homepage, including client navigation. */}
+        <Route element={<MainLayout />}><Route path="*" element={<NotFound />} /></Route>
       </Routes>
     </Suspense>
   );

@@ -63,3 +63,6 @@ dist-real/
 *.rdb
 backend/uploads/
 .runtime-local/
+
+# Build-time SEO rendering bundle
+.seo-build/

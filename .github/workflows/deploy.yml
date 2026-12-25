@@ -18,7 +18,7 @@ jobs:
             backend/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - run: npm run test:pricing && npm run test:browser-assist
+      - run: npm run test:pricing && npm run test:browser-assist && npm run test:seo
       - run: npm ci --ignore-scripts
         working-directory: backend
       - run: npm run prisma:generate

@@ -1,6 +1,7 @@
 'use strict';
 // Real local frontend. All API calls go to the actual Nest server; no fixture records or write simulation.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
+const {resolveStatic}=require('./static-routes.cjs');
 const root=path.resolve(__dirname,'../dist-real');
 if(!fs.existsSync(path.join(root,'index.html'))) throw Error('Build the real local frontend first.');
 const types={'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.ico':'image/x-icon','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2','.json':'application/json','.txt':'text/plain','.xml':'application/xml; charset=utf-8'};
@@ -23,8 +24,9 @@ function start(port,admin) {
   }
   if(admin&&!adminRoute.test(url.pathname)){res.writeHead(302,{Location:'/portal-access/login'});return res.end();}
   if(!admin&&adminRoute.test(url.pathname)){res.writeHead(404,{'Content-Type':'text/plain'});return res.end('Not available on applicant portal.');}
-  res.writeHead(200,{'Content-Type':types['.html'],'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':admin?csp.replace(/frame-src [^;]+;/,'frame-src blob:;'):csp,'Cross-Origin-Opener-Policy':google?'same-origin-allow-popups':'same-origin'});
-  return req.method==='HEAD'?res.end():fs.createReadStream(path.join(root,!admin&&url.pathname==='/job-application-automation'?'job-application-automation.html':'index.html')).pipe(res);
+  const response=resolveStatic(root,url.pathname);
+  res.writeHead(response.status,{...response.headers,'Content-Type':types['.html'],'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':admin?csp.replace(/frame-src [^;]+;/,'frame-src blob:;'):csp,'Cross-Origin-Opener-Policy':google?'same-origin-allow-popups':'same-origin'});
+  return req.method==='HEAD'?res.end():fs.createReadStream(response.file).pipe(res);
  });
  server.on('error',e=>{console.error(e.message);process.exit(1);});server.listen(port,'127.0.0.1',()=>console.log((admin?'Admin':'Applicant')+' portal: http://localhost:'+port+(admin?'/portal-access/login':'/')));
 }
