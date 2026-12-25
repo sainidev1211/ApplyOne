@@ -9,7 +9,7 @@ const AuthCallback = () => {
 
   useEffect(() => {
     const processAuth = async () => {
-      // Google OAuth removed — restore any stored session using standard flow
+      // Google Identity Services uses the button callback. This legacy route only restores a backend session.
       await initializeAuth();
       if (user) {
         navigate('/dashboard', { replace: true });

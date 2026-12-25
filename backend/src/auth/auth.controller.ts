@@ -5,6 +5,7 @@ import {
   Body,
   HttpCode,
   HttpStatus,
+  Header,
   UseGuards,
   Req,
   BadRequestException,
@@ -43,18 +44,22 @@ export class AuthController {
   }
 
   @Get('google/config')
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Public Google sign-in configuration; no client secrets' })
   googleConfig() {
     return this.authService.googleConfig();
   }
 
   @Post('google')
+  @Header('Cache-Control', 'no-store')
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Sign in or sign up with Google ID token credential' })
   async googleAuth(@Body() body: { credential: string }) {
-    if (!body.credential) throw new BadRequestException('Google credential token is required.');
+    if (typeof body?.credential !== 'string' || !body.credential.trim() || body.credential.length > 16384) {
+      throw new BadRequestException('A valid Google credential token is required.');
+    }
     return this.authService.googleAuth(body.credential);
   }
 

@@ -5,17 +5,7 @@
 
 import { getStoredSession } from '@/services/authClient';
 
-function normalizeBase(url?: string) {
-  if (!url) return 'http://localhost:3000';
-  // strip any trailing slash
-  let u = url.trim();
-  if (u.endsWith('/')) u = u.slice(0, -1);
-  // strip accidental /api or /api/v1 suffix
-  u = u.replace(/\/api(?:\/v1)?$/i, '');
-  return u;
-}
-
-const API_BASE = `${normalizeBase(import.meta.env.VITE_API_URL)}/api/v1`;
+import { apiUrl } from '@/config/apiEndpoint';
 
 // ---------------------------------------------------------------------------
 // Core fetch wrapper
@@ -35,7 +25,7 @@ async function apiFetch<T>(
     headers['Authorization'] = `Bearer ${stored.token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(apiUrl(path), {
     ...options,
     headers,
   });
@@ -58,7 +48,7 @@ async function apiFormData<T>(path: string, formData: FormData): Promise<T> {
     headers['Authorization'] = `Bearer ${stored.token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(apiUrl(path), {
     method: 'POST',
     headers,
     body: formData,
@@ -305,7 +295,7 @@ export const resumeApi = {
 
   async download(resume: Resume): Promise<void> {
     const stored = getStoredSession();
-    const response = await fetch(`${API_BASE}/resume/${resume.id}/download`, {
+    const response = await fetch(apiUrl(`/resume/${resume.id}/download`), {
       headers: stored?.token ? { Authorization: `Bearer ${stored.token}` } : {},
     });
     if (!response.ok) throw new Error('Could not download this resume.');
@@ -460,7 +450,7 @@ export const archiveApi={
   revoke:()=>apiFetch<PrivateArchiveState>('/archive/revoke',{method:'POST',body:JSON.stringify({confirmDelete:true})}),
   adminList:()=>apiFetch<PrivateArchiveList>('/archive/admin'),
   adminRead:(key:string)=>apiFetch<{data:NonNullable<PrivateArchiveState['profile']>;resumePrivateLink:string|null;syncedAt:string}>(`/archive/admin/${encodeURIComponent(key)}`),
-  async adminDownload(key:string,filename:string){const token=getStoredSession()?.token;const res=await fetch(`${API_BASE}/archive/admin/${encodeURIComponent(key)}/resume`,{headers:token?{Authorization:`Bearer ${token}`}:{}});if(!res.ok)throw new Error('Private archive resume unavailable or access denied.');const url=URL.createObjectURL(await res.blob());const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
+  async adminDownload(key:string,filename:string){const token=getStoredSession()?.token;const res=await fetch(apiUrl(`/archive/admin/${encodeURIComponent(key)}/resume`),{headers:token?{Authorization:`Bearer ${token}`}:{}});if(!res.ok)throw new Error('Private archive resume unavailable or access denied.');const url=URL.createObjectURL(await res.blob());const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},
 };
 
 export interface LiveJob {id:string; title:string; location:string|null; remoteMode:string; employmentType:string; sourceName:string; applyUrl:string|null; description:string|null; updatedAt:string; lastSeenAt?:string|null; company:{name:string;industry?:string|null}}

@@ -1,6 +1,6 @@
 import { getStoredSession } from '../authClient';
 
-const API_BASE = `${(import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '').replace(/\/api(?:\/v1)?$/i,'')}/api/v1`;
+import { apiUrl } from '@/config/apiEndpoint';
 
 export interface AdminUser {
   id: string;
@@ -162,7 +162,7 @@ async function request(path: string, options: RequestInit = {}): Promise<any> {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(apiUrl(path), {
     ...options,
     headers,
   });
@@ -259,14 +259,14 @@ export const adminClient = {
   async fetchResume(userId:string,resumeId:string,inline=false){
     const token=getStoredSession()?.token;if(!token)throw new Error('Sign in as an administrator.');
     const params=new URLSearchParams({resumeId,inline:String(inline)});
-    const r=await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/resume/download?${params}`,{headers:{Authorization:`Bearer ${token}`}});
+    const r=await fetch(apiUrl(`/admin/users/${encodeURIComponent(userId)}/resume/download?${params}`),{headers:{Authorization:`Bearer ${token}`}});
     if(!r.ok)throw new Error('The exact résumé is unavailable or access denied.');
     return await r.blob();
   },
   async downloadResume(userId:string,filename='candidate-resume.pdf',resumeId?:string) {
     const token=getStoredSession()?.token;if(!token)throw new Error('Sign in as an administrator.');
     const params=new URLSearchParams(resumeId?{resumeId}:{});
-    const response=await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/resume/download?${params}`,{headers:{Authorization:`Bearer ${token}`}});
+    const response=await fetch(apiUrl(`/admin/users/${encodeURIComponent(userId)}/resume/download?${params}`),{headers:{Authorization:`Bearer ${token}`}});
     if(!response.ok)throw new Error('Resume is unavailable or access denied.');
     const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   },

@@ -25,7 +25,7 @@ export function StructuredData() {
           url: 'https://www.applyone.co.in/',
           logo: 'https://www.applyone.co.in/logo.png',
           description:
-            'ApplyOne is an AI-powered job application automation platform that helps students, freshers, and professionals discover opportunities, manage resumes, and automate job applications.',
+            'ApplyOne helps candidates in India discover relevant jobs, manage resumes and track applications, with paid preparation and authorized automation when available.',
           contactPoint: {
             '@type': 'ContactPoint',
             email: 'supportapplyone@gmail.com',
@@ -39,7 +39,7 @@ export function StructuredData() {
           name: 'ApplyOne',
           url: 'https://www.applyone.co.in/',
           description:
-            'ApplyOne is a job application automation platform that helps students, freshers, and professionals discover opportunities, manage resumes, and automate job applications.',
+            'ApplyOne helps candidates in India discover relevant jobs, manage resumes and track applications, with paid preparation and authorized automation when available.',
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web',
           offers: {

@@ -1,15 +1,9 @@
 import { AuthSession } from '@/types/auth';
 import { ServiceResponse } from '@/types/services';
 
-function normalizeBase(url?: string) {
-  if (!url) return 'http://localhost:3000';
-  let u = url.trim();
-  if (u.endsWith('/')) u = u.slice(0, -1);
-  u = u.replace(/\/api(?:\/v1)?$/i, '');
-  return u;
-}
+import { apiUrl } from '@/config/apiEndpoint';
+import { parseGoogleConfig } from '@/config/googleAuth';
 
-const API_BASE = `${normalizeBase(import.meta.env.VITE_API_URL)}/api/v1`;
 const SESSION_KEY = 'applyone_app_session';
 
 export interface StoredUser {
@@ -47,7 +41,7 @@ function saveSession(token: string, user: StoredUser): void {
   localStorage.setItem(SESSION_KEY, JSON.stringify({ token, user }));
 }
 
-// Google session helpers removed — sessions are managed via standard sign-in/up flows.
+// All sign-in methods persist only the backend-issued session, not Google credentials.
 
 export function updateStoredUser(values: Partial<StoredUser>): void {
   const session = getStoredSession();
@@ -55,6 +49,10 @@ export function updateStoredUser(values: Partial<StoredUser>): void {
 }
 
 function toAuthSession(payload: any): AuthSession {
+  if (typeof payload?.accessToken !== 'string' || !payload.accessToken ||
+      typeof payload?.user?.id !== 'string' || typeof payload.user.email !== 'string') {
+    throw new Error('The authentication server returned an invalid session.');
+  }
   const user = payload.user as StoredUser;
   saveSession(payload.accessToken, user);
   return {
@@ -71,10 +69,21 @@ function toAuthSession(payload: any): AuthSession {
 }
 
 async function request(path: string, init: RequestInit): Promise<any> {
-  const response = await fetch(`${API_BASE}${path}`, init);
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.message || `Request failed (${response.status})`);
-  return body.data ?? body;
+  const response = await fetch(apiUrl(path), { ...init, credentials: 'omit', cache: 'no-store', redirect: 'error' });
+  let body: any;
+  try {
+    if (!response.headers.get('content-type')?.toLowerCase().includes('application/json')) throw new Error('Non-JSON response');
+    body = await response.json();
+  } catch {
+    throw new Error('The authentication API returned an unexpected response. Please try again later.');
+  }
+  if (!response.ok) {
+    if (response.status === 404 && path === '/auth/google/config') {
+      throw new Error('Google sign-in is not available on the current backend release.');
+    }
+    throw new Error(typeof body?.message === 'string' ? body.message : `Request failed (${response.status})`);
+  }
+  return body?.data ?? body;
 }
 
 export const authClient = {
@@ -117,7 +126,7 @@ export const authClient = {
   },
 
   async googleConfig(signal?: AbortSignal): Promise<{ enabled: boolean; clientId: string | null }> {
-    return await request('/auth/google/config', { method: 'GET', signal });
+    return parseGoogleConfig(await request('/auth/google/config', { method: 'GET', signal }));
   },
 
   async googleAuth(credential: string): Promise<ServiceResponse<AuthSession & { needsProfileCompletion?: boolean }>> {

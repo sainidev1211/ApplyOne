@@ -18,7 +18,7 @@ export const FEATURE_FLAGS = {
 export const APP_METADATA = {
   name: 'ApplyOne',
   title: 'ApplyOne - Apply Once. Reach Everywhere.',
-  description: 'The ultimate SaaS platform for students, freshers, and professionals to automate and optimize their job search and internship search. Apply once and access opportunities everywhere.',
+  description: 'A career workspace for students, freshers and professionals in India. Discover relevant jobs, prepare applications and track your progress.',
   url: 'https://www.applyone.co.in/',
   ogImage: '/logo.png',
   twitterHandle: '',
@@ -54,11 +54,11 @@ export const ACCOUNT_TYPES: AccountType[] = ['Student', 'Fresher', 'Professional
 
 export const NAVIGATION_LINKS = {
   marketing: [
-    { label: 'Features', href: '/#features' },
+    { label: 'How it works', href: '/#features' },
+    { label: 'Jobs', href: '/jobs' },
     { label: 'Automation', href: '/job-application-automation' },
     { label: 'Pricing', href: '/#pricing' },
     { label: 'Resources', href: '/#resources' },
-    { label: 'About Us', href: '/#about-us' },
   ],
   footer: {
     product: [
@@ -70,7 +70,6 @@ export const NAVIGATION_LINKS = {
     ],
     company: [
       { label: 'About Us', href: '/#about-us' },
-      { label: 'Careers (We\'re hiring)', href: '#' },
       { label: 'Privacy Policy', href: '/privacy' },
       { label: 'Terms & Conditions', href: '/terms' },
     ],

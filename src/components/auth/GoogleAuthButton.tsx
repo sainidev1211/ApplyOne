@@ -51,6 +51,8 @@ function loadGoogleScript() {
 
 export function GoogleAuthButton({buttonText = 'Continue with Google', className = '', disabled = false}: GoogleAuthButtonProps) {
   const [status, setStatus] = useState<'checking' | 'disabled' | 'ready' | 'error'>('checking');
+  const [checkAgain, setCheckAgain] = useState(0);
+  const [diagnostic, setDiagnostic] = useState('Google sign-in is temporarily unavailable.');
   const [clientId, setClientId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const submitting = useRef(false);
@@ -61,32 +63,64 @@ export function GoogleAuthButton({buttonText = 'Continue with Google', className
 
   useEffect(() => {
     const abort = new AbortController();
+    let discarded = false;
+    let timedOut = false;
+    setStatus('checking');
+    setClientId(null);
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      abort.abort();
+    }, 25000);
     const check = async () => {
       try {
         const config = await authClient.googleConfig(abort.signal);
-        if (abort.signal.aborted) return;
-        if (!config.enabled || !config.clientId || !/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(config.clientId)) {
+        window.clearTimeout(timeout);
+        if (discarded) return;
+        if (!config.enabled || !config.clientId) {
           setStatus('disabled');
           return;
         }
-        // If a public build ID was explicitly specified, require it to match backend configuration.
+        // The backend supplies the authoritative public ID. An explicitly
+        // configured front-end ID must agree, rather than requesting a token
+        // for an audience the backend would reject.
         const buildId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim();
         if (buildId && buildId !== config.clientId) {
+          setDiagnostic('Google sign-in configuration is out of sync. Contact support.');
           setStatus('error');
           return;
         }
-        await loadGoogleScript();
-        if (!abort.signal.aborted) {
+        try {
+          await loadGoogleScript();
+        } catch {
+          if (!discarded) {
+            setDiagnostic('Google sign-in could not load in this browser.');
+            setStatus('error');
+          }
+          return;
+        }
+        if (!discarded) {
           setClientId(config.clientId);
           setStatus('ready');
         }
-      } catch {
-        if (!abort.signal.aborted) setStatus('error');
+      } catch (error) {
+        if (!discarded) {
+          setDiagnostic(timedOut ? 'The sign-in service is taking longer than expected.' :
+            error instanceof Error && error.message === 'Google sign-in is not available on the current backend release.'
+              ? error.message
+              : 'The sign-in service is temporarily unavailable.');
+          setStatus('error');
+        }
+      } finally {
+        window.clearTimeout(timeout);
       }
     };
     void check();
-    return () => abort.abort();
-  }, []);
+    return () => {
+      discarded = true;
+      window.clearTimeout(timeout);
+      abort.abort();
+    };
+  }, [checkAgain]);
 
   const onCredential = useCallback(async (response: {credential: string}) => {
     if (disabled || submitting.current) return;
@@ -126,6 +160,7 @@ export function GoogleAuthButton({buttonText = 'Continue with Google', className
         width: Math.max(200, Math.min(400, Math.floor(target.clientWidth || 320))),
       });
     } catch {
+      setDiagnostic('Google sign-in could not load in this browser.');
       setStatus('error');
     }
     return () => target.replaceChildren();
@@ -139,8 +174,16 @@ export function GoogleAuthButton({buttonText = 'Continue with Google', className
       <p role="status" className="text-xs text-center text-text-secondary-light dark:text-text-secondary-dark">
         {status === 'checking' ? 'Email and password sign-in is available.' :
           status === 'disabled' ? 'Google sign-in is not configured. Continue with email and password.' :
-          'Google sign-in is currently unavailable. Continue with email and password.'}
+          `${diagnostic} You can continue with an existing email/password account.`}
       </p>
+      {(status === 'error' || status === 'disabled') && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => setCheckAgain(value => value + 1)}
+          className="block mx-auto text-xs font-medium text-primary hover:underline disabled:opacity-60"
+        >Retry Google sign-in</button>
+      )}
     </div>
   );
 
