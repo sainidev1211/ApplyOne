@@ -9,16 +9,24 @@ import { AppModule } from './app.module.js';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js';
+import { isServerlessRuntime, serverlessConfigurationIssues } from './config/serverless-runtime.js';
 
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
+  const serverless = isServerlessRuntime();
+  const issues = serverlessConfigurationIssues();
+  if (issues.length) {
+    // Configuration diagnostics contain variable names, never values.
+    logger.error(`Serverless configuration missing or invalid: ${issues.join(', ')}`);
+    throw new Error('Invalid serverless configuration');
+  }
 
   const app = await NestFactory.create(AppModule, { rawBody: true });
 
   const configService = app.get(ConfigService);
   const port = configService.get<number>('app.port', 3000);
-  const nodeEnv = configService.get<string>('app.nodeEnv', 'development');
+  const nodeEnv = serverless ? 'production' : configService.get<string>('app.nodeEnv', 'development');
 
   // Private uploads are never served by a broad static-file mount. Authenticated resume routes enforce owner/admin scope.
 
@@ -124,7 +132,7 @@ async function bootstrap(): Promise<void> {
   }
 
   // ── Graceful shutdown ────────────────────────────────────────
-  app.enableShutdownHooks();
+  if (!serverless) app.enableShutdownHooks();
 
   await app.listen(port, process.env.LOCAL_ONLY === 'true' ? '127.0.0.1' : '0.0.0.0');
 
@@ -142,7 +150,8 @@ bootstrap().catch((error: unknown) => {
   const logger = new Logger('Bootstrap');
   logger.error(
     'Failed to start server',
-    error instanceof Error ? error.stack : String(error),
+    isServerlessRuntime() ? 'Check configured server-side services and deployment logs.' :
+      error instanceof Error ? error.stack : String(error),
   );
   process.exit(1);
 });

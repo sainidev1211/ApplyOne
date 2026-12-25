@@ -28,7 +28,11 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       const linkText = match[2];
       const linkHref = match[3];
       const isInternal = linkHref.startsWith('/');
-      if (isInternal) {
+      if (isInternal && linkHref.includes('#')) {
+        // Native link navigation respects fragments after a full page load, even
+        // when the target section is in another SPA route.
+        elements.push(<a key={match.index} href={linkHref} className="text-blue-600 hover:text-blue-800 underline font-semibold transition-colors">{linkText}</a>);
+      } else if (isInternal) {
         elements.push(
           <Link
             key={match.index}
@@ -53,10 +57,10 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       }
     } else if (match[4]) {
       // **bold**
-      elements.push(<strong key={match.index} className="font-bold text-slate-900">{match[4]}</strong>);
+      elements.push(<strong key={match.index} className="font-bold text-slate-900">{renderInlineMarkdown(match[4])}</strong>);
     } else if (match[5]) {
       // *italic*
-      elements.push(<em key={match.index} className="italic text-slate-700">{match[5]}</em>);
+      elements.push(<em key={match.index} className="italic text-slate-700">{renderInlineMarkdown(match[5])}</em>);
     } else if (match[6]) {
       // `code`
       elements.push(

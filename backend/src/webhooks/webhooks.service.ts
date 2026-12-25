@@ -31,7 +31,7 @@ export class WebhooksService {
     if(body.event==='refund.processed'&&mode==='LIVE'){
       const paymentId=body.payload?.refund?.entity?.payment_id;
       const capture=await this.razorpayProvider.fetchCapturedPayment(paymentId);
-      if(!capture||!capture.amount_refunded)throw new BadRequestException('Refund not confirmed by gateway.');
+      if(!capture||capture.id!==paymentId||!capture.amount_refunded)throw new BadRequestException('Refund not confirmed by gateway.');
       const processed=await revokeRefundedCapture(this.paymentModel,this.subscriptionModel,paymentId,capture.order_id);
       return {received:true,processed};
     }
@@ -40,6 +40,12 @@ export class WebhooksService {
     if(!entity?.id||!entity?.order_id)throw new BadRequestException('Missing payment details');
     const record=await this.paymentModel.findOne({razorpayOrderId:entity.order_id,testMode:mode==='TEST'}).lean();
     if(!record)return {received:true,processed:false};
+    // A delayed capture event for an already refunded transaction is
+    // terminal; do not retry fulfillment or resurrect its paid access.
+    if(mode==='LIVE'&&record.status==='REFUNDED'&&record.razorpayPaymentId===entity.id) {
+      const processed=await revokeRefundedCapture(this.paymentModel,this.subscriptionModel,entity.id,entity.order_id);
+      return {received:true,processed,testMode:false};
+    }
     if(mode==='TEST'){
       if(!(await settleTestCapture(this.paymentModel,record,entity)))throw new BadRequestException('Capture evidence does not match test payment.');
       return {received:true,processed:true,testMode:true};

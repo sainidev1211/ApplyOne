@@ -1,65 +1,94 @@
-# Deploy Google sign-in safely
-## Observed production issue
-On 2026-12-25, the public Vercel browser bundle used the actual Render service
-at `https://applyone-backend.onrender.com`. Its `GET /health` responded with
-HTTP 200 JSON, but `GET /health/ready` and
-`GET /api/v1/auth/google/config` both responded with HTTP 404 JSON. CORS
-allowed `https://www.applyone.co.in`. The Vercel same-origin API path served
-the SPA HTML fallback instead of a NestJS endpoint. This indicates a deployed
-backend release mismatch, not a missing Google button or a need for insecure
-client-side or fake authentication. This repository already contains the
-server-verified Google ID-token implementation.
+# ApplyOne Google Sign-in on Vercel
 
-## Existing Render service
-Use the EXISTING service, not a new paid service. Check the Render Dashboard's
-linked Git repository, branch, root directory, build/start settings, recent
-deployment commit/logs and DB readiness first. Public HTTP results cannot
-prove private service configuration. A push to Git may trigger an automatic
-deploy when the service tracks the affected branch and backend paths; otherwise
-the owner must initiate the deploy. Never paste or print secret values.
+## Correct deployment layout
 
-For the current code on `main`, the native Node service build configuration is:
-- Repository: `sainidev1211/ApplyOne`, branch `main`, root directory `backend`.
-- Node 24 (same as GitHub validation and Dockerfile).
-- Build command: `npm ci --include=dev --ignore-scripts && npm run prisma:generate && npm run build`.
-- Start command: `npm run start:prod` (compiled entry `dist/src/main.js`).
-- Health check: `/health/ready` after initial staging/DB verification. Render supplies PORT.
-- Alternatively use the existing `backend/Dockerfile`: root `backend`, Dockerfile
-  `./Dockerfile`, build context `.` (do not configure both runtime types).
+Use two Vercel projects connected to this same repository, production branch
+`main`. The existing public website stays a Vite frontend project rooted at the
+repository root. A separate backend project must select Root Directory
+`backend` and the **NestJS** framework. Inspect the actual project settings
+first; two successful Vercel status checks do not prove that either project
+serves NestJS. Do not repurpose a project with a production frontend domain.
 
-Before migrating or deploying against existing production data, review schema
-compatibility and backups and test with authorized staging data. Do not run
-destructive resets, seeds, storage changes or migrations blindly. Do not resume
-payments or live employer submissions as part of enabling sign-in.
+The backend now has `backend/vercel.json` specifying the native NestJS preset
+and a deterministic install command plus Prisma client generation. No custom
+Output Directory or SPA rewrites are used in this project. Vercel's native
+NestJS support detects `src/main.ts` and its existing `app.listen()` bootstrap
+and routes requests to the web function. Use a supported Node.js 24 runtime.
+Keep Build Command and Output Directory on the native preset defaults; the
+backend project must not inherit frontend Vite build settings.
 
-## Configuration and verification
-- Server-side Render configuration: `NODE_ENV=production`,
-  `FRONTEND_URL=https://www.applyone.co.in,https://applyone.co.in` (canonical first),
-  `BACKEND_PUBLIC_URL=https://applyone-backend.onrender.com`,
-  `GOOGLE_CLIENT_ID` = the existing OAuth web client's exact public ID.
-  Securely provision/verify `MONGODB_URI`, `DATABASE_URL`, and a strong
-  existing `JWT_SECRET` through Render. Do not put them in Git or VITE_ variables.
-  Ensure the production DB endpoints and existing data/indexes are compatible.
-- Vercel production build: `VITE_API_URL=https://applyone-backend.onrender.com`.
-  `VITE_GOOGLE_CLIENT_ID` is optional; if set it must match the backend ID.
-  Only use authorized configuration/credential provisioning. Do not expose a
-  Google client secret; this popup ID-token flow does not need one.
-- In the existing Google Cloud OAuth Web application client, verify Authorized
-  JavaScript origins include `https://www.applyone.co.in` and, if served,
-  `https://applyone.co.in`; preserve previously authorized local development
-  origins. Verify consent screen/account eligibility. The GIS popup JavaScript
-  callback exchanges a signed ID token, not an OAuth redirect to a localhost
-  backend. Do not grant extra Drive or other scopes for sign-in.
-- After both deployments, run `node scripts/verify-production-auth.mjs`.
-  It sends only public GET requests and requires valid JSON, both databases ready,
-  enabled Google configuration, exact CORS origin and no-store.
-- Then the owner can test an actual Google account on the deployed /login and
-  /signup pages: newly signed-in candidate completes their profile, returning
-  verified Google subject restores the same existing account, refresh restores
-  the backend-issued session. Password accounts stay separate; never bypass
-  signed-token verification or silently link by email. Do not report live
-  Google sign-in as working until verified.
+## Backend configuration (environment variables, not source code)
 
-References: [Render deploys](https://render.com/docs/deploys),
-[Render monorepos](https://render.com/docs/monorepo-support),
+The owner must provision/verify these environment names in the **backend**
+Vercel project. Do not copy values into Git or messages. Deploy a staging
+environment with isolated data first; do not blindly run migrations, resets,
+seeds, or delete existing user records. Verify backups and schema/index
+compatibility before connecting the production database.
+
+- `APPLYONE_SERVERLESS=true`: explicit function runtime mode even if Vercel's
+  automatic system variables are disabled. Native Vercel deployments also
+  enable the mode via `VERCEL=1`.
+- `NODE_ENV=production`; do not set `LOCAL_ONLY=true`.
+- `MONGODB_URI` and `DATABASE_URL`: existing durable, compatible external
+  database endpoints, not local database instances. `JWT_SECRET`: the strong
+  existing signing secret, at least 32 characters; replacing it revokes sessions.
+- `FRONTEND_URL`: exact HTTPS frontend origins, comma-separated, canonical URL
+  first (for example the owner's verified public website domains).
+  `BACKEND_PUBLIC_URL`: the actual verified backend origin.
+- `GOOGLE_CLIENT_ID`: existing Google OAuth Web Application client ID. This
+  is a public identifier, but never expose credentials or database secrets.
+  No OAuth client secret is required for this signed ID-token popup flow.
+- `AGENT_ALLOW_LIVE_SUBMISSIONS=false`,
+  `AGENT_ALLOW_BACKGROUND_SUBMISSIONS=false`,
+  `APPLYONE_AUTOMATION_MODE=external` for initial auth/API verification.
+  Keep real checkout off until separate production validation and approval.
+  Optional Redis, email, Sheets, AI and payments settings are separate.
+
+Configure the **frontend** project with `VITE_API_URL` set to the verified
+HTTPS origin of the actual Vercel backend project (or agreed custom backend
+domain). Do not substitute any guessed origin or old provider. If present,
+`VITE_GOOGLE_CLIENT_ID` must exactly match backend `GOOGLE_CLIENT_ID`.
+Deploy both projects so the new frontend build reads the new Vite environment.
+
+In the existing Google Cloud OAuth Web client, verify the Authorized JavaScript
+Origins include the public frontend origin(s), including the canonical
+`https://www.applyone.co.in` and, if served, `https://applyone.co.in`. Preserve
+already authorized local origins. The user must complete any required provider
+authentication or consent. This flow does not ask for Drive or other scopes.
+
+## Verify before claiming sign-in repaired
+
+1. On the actual verified backend deployment, GET `/health` and
+   `/health/ready`; require real JSON and readiness for both databases, not SPA
+   HTML. GET `/api/v1/auth/google/config` from the actual frontend Origin;
+   require 200 JSON, enabled:true, valid public client ID and exact CORS.
+2. Run `node scripts/verify-production-auth.mjs <verified-backend-origin>
+   https://www.applyone.co.in` from the repository root. It makes public
+   read-only requests and prints no client IDs or tokens.
+3. The owner must verify an actual sign-in/sign-up at the deployed site.
+   New verified Google accounts complete the profile; returning Google
+   subjects restore the existing account. Keep password accounts separate,
+   preserve signed-token verification, and do not auto-link accounts by email.
+
+## Serverless boundaries
+
+A Vercel function is not a persistent agent or scheduler. The backend
+disables embedded Cron jobs, intervals and timeouts in this environment.
+The existing independent worker must not be started inside the API function.
+Background application processing and Sheets reconciliation need a separately
+authorized durable, authenticated scheduler/worker design; no cron, queue or
+paid service is automatically created here.
+
+Vercel's default function request/response body limit is 4.5 MB. The backend
+caps new uploads at 4 MB (lower values are respected) to leave multipart
+overhead. Large existing resume downloads and larger uploads need an approved
+private-object direct-transfer design or eligible explicit provider limits;
+never make private documents public to work around the limit. Mongo and
+PostgreSQL pools are bounded and reused within a warm function instance,
+but total connection counts, cold starts and deployment bundle size must be
+measured on the actual configured project.
+
+References: [NestJS on Vercel](https://vercel.com/docs/frameworks/backend/nestjs),
+[Vercel monorepos](https://vercel.com/docs/monorepos),
+[Vercel function limits](https://vercel.com/docs/functions/limitations),
 [Google Identity Services setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).

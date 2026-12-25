@@ -1,16 +1,24 @@
 // Read-only production smoke test; performs no sign-in, takes no tokens, prints no IDs.
 import { parseGoogleConfig } from '../src/config/googleAuth.ts';
 
-const apiOrigin = process.argv[2] || 'https://applyone-backend.onrender.com';
+const apiOrigin = process.argv[2];
+if (!apiOrigin) throw new Error('Usage: node scripts/verify-production-auth.mjs <verified HTTPS Vercel backend origin> [frontend origin]');
 const frontOrigin = process.argv[3] || 'https://www.applyone.co.in';
 function validateOrigin(value) {
+  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || value.includes('\\')) {
+    throw new Error('Supply an HTTPS origin without credentials or path.');
+  }
   const url = new URL(value);
-  if (url.protocol !== 'https:' || url.pathname !== '/' || url.username || url.password || url.search || url.hash) {
+  if (url.protocol !== 'https:' || url.pathname !== '/' || url.username || url.password || url.search || url.hash || url.port) {
     throw new Error('Supply an HTTPS origin without credentials or path.');
   }
   return url.origin;
 }
 const api = validateOrigin(apiOrigin);
+const apiHost=new URL(api).hostname;
+if (['localhost','127.0.0.1','[::1]','onrender.com'].includes(apiHost) || apiHost.endsWith('.onrender.com')) {
+  throw new Error('Supply the verified Vercel backend origin, not localhost or a legacy Render endpoint.');
+}
 const front = validateOrigin(frontOrigin);
 let failures = 0;
 async function check(name, path, verify) {

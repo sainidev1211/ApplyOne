@@ -1,3 +1,5 @@
+import { previewTiers } from '../config/pricing.ts';
+
 export interface BlogPost {
   slug: string;
   title: string;
@@ -111,7 +113,7 @@ Automated ATS parsers (like Workday, Taleo, Greenhouse, and Lever) can struggle 
 
 Never submit your resume blindly. You can test how well your resume matches automated parsers using the **[ApplyOne ATS Resume Checker](/dashboard/ats-checker)**. It evaluates keyword density, section headers, formatting risks, and provides concrete suggestions to optimize your score before you send your application to employers.
 
-If you are currently looking for verified entry-level roles or internships in tech hubs like Indore, Pune, or Bengaluru, explore our curated **[Programmatic Job Listings](/jobs)** or set up automated application workflows with **[ApplyOne Automation Plans](/pricing)**.
+If you are currently looking for verified entry-level roles or internships in tech hubs like Indore, Pune, or Bengaluru, explore our curated **[Programmatic Job Listings](/jobs)** or review available paid application options with **[ApplyOne Automation Plans](/#pricing)**.
 `,
   },
   {
@@ -203,14 +205,14 @@ Express flexibility while referencing standard market bands:
 
 ## Next Steps to Accelerate Your Job Search
 
-Preparing for interviews is half the journey; securing interview calls is the other. If you want to streamline your job applications and ensure your resume consistently reaches hiring managers, check out **[ApplyOne Automation](/pricing)**. Our platform automates job matching, tailor-fits your resume for each role, and applies on your behalf while you focus on interview preparation.
+Preparing for interviews is half the journey; securing interview calls is the other. If you want to organize your job search and reduce repetitive work, check out **[ApplyOne Automation](/#pricing)**. Paid matching and preparation are available only when checkout is configured and the service is ready. Submissions require an authorized employer channel, eligibility and your consent; no interview or offer is guaranteed.
 `,
   },
   {
     slug: 'how-to-apply-for-tech-jobs-through-applyone',
     title: 'How to Apply for Tech Jobs in India Through ApplyOne (Complete Walkthrough)',
     metaTitle: 'How to Apply for Tech Jobs Through ApplyOne | Automation Guide',
-    metaDescription: 'Learn how ApplyOne automates your job and internship search across India. From ATS resume optimization to automated dispatch and real-time interview tracking.',
+    metaDescription: 'Learn how ApplyOne organizes your job and internship search across India, from ATS guidance to manual applications and optional authorized automation.',
     category: 'Automation & Careers',
     publishDate: '2026-08-25',
     readTime: '6 min read',
@@ -218,23 +220,23 @@ Preparing for interviews is half the journey; securing interview calls is the ot
       name: 'ApplyOne Career Team',
       role: 'Talent Acquisition & Career Advisory',
     },
-    summary: 'Discover how ApplyOne eliminates repetitive manual job applications. Understand how our intelligent matching system finds verified openings, custom-tailors applications, and logs dispatches to your dashboard.',
+    summary: 'Discover how ApplyOne organizes your job search, prepares relevant applications and records verified submissions when the selected service and employer channel allow them.',
     keywords: ['job application automation', 'applyone walkthrough', 'auto apply jobs india', 'tech jobs bangalore pune', 'internship automation tool'],
     relatedSlugs: ['how-to-write-resume-fresher-india', 'top-hr-interview-questions-and-answers'],
     content: `
 # How to Apply for Tech Jobs in India Through ApplyOne (Complete Walkthrough)
 
-Job hunting today has become a grueling numbers game. The average job seeker in India spends between 15 to 25 hours every week scrolling through multiple job boards, manually copying and pasting work histories into disparate applicant portals, and re-uploading resumes over and over again.
+Job hunting can take a lot of time: comparing job boards, copying work histories into separate application forms and re-uploading resumes.
 
-Worse yet, applying late to a newly posted job listing significantly drops your response rate. In high-demand roles like Frontend Engineering, Backend Development, or Data Analytics, recruiter inboxes often receive hundreds of applications within the first 48 hours of posting.
+Check each opening’s eligibility, deadline and employer requirements before applying, especially for competitive technical roles.
 
-**ApplyOne** was created to flip this script. With ApplyOne, you create your profile once, define your career targets, and our automated dispatch system handles the repetitive heavy lifting. Here is how it works from start to finish.
+**ApplyOne** helps organize this work. Create your profile, define your career targets and use free manual tools. Paid matching and preparation depend on secure checkout and service readiness. Here is how the workflow is designed.
 
 ---
 
 ## Step 1: Create Your Account & Configure Career Preferences
 
-Getting started takes less than two minutes:
+Getting started:
 1. Visit **[ApplyOne Registration](/signup)** and create your account.
 2. Complete your career profile by selecting your candidate category:
    - **Student / Intern**: Seeking summer internships or final-year apprenticeships.
@@ -246,45 +248,45 @@ Getting started takes less than two minutes:
 
 ## Step 2: Upload and Audit Your Resume with the ATS Checker
 
-Before dispatching applications, your resume must be primed for automated screening.
+Before applying, check that your resume reflects your actual skills and relevant experience.
 - Navigate to the **[ATS Resume Checker](/dashboard/ats-checker)** in your dashboard.
 - Upload your latest resume in PDF or DOCX format.
 - The ATS checker performs a comprehensive inspection:
   - Header structure and contact detail parsing.
   - Core technical keyword density relative to your chosen industry.
   - Layout compatibility and formatting flags.
-- Implement the suggested tweaks so your document achieves a passing score of 85%+ across corporate applicant tracking systems.
+- Review suggested changes against the actual job description. ApplyOne’s ATS guidance is an estimate, not a score from the employer or a guarantee of shortlisting.
 
 ---
 
 ## Step 3: Choose Your Automated Dispatch Plan
 
-Depending on how actively you are interviewing, choose an **[ApplyOne Subscription Plan](/pricing)** that matches your goals:
-- **Professional**: Essential matching and dispatch tools (up to 10 daily matches, 50–60 monthly dispatches).
-- **Premium**: Ideal for active candidates seeking multiple interview rounds (up to 15 daily matches, 80–100 monthly dispatches, ATS Checker included).
-- **Elite**: Uncapped application throughput for rapid placement campaigns (up to 25 daily matches, 150 monthly dispatches, priority support).
+Compare **[ApplyOne Subscription Plans](/#pricing)** when secure checkout is available. These are published preview prices and maximum allowances, not guaranteed submissions:
+${previewTiers.map(tier => `- **${tier.name}**: ₹${tier.dayPrice} for 24 hours (up to ${tier.dayAttempts} application attempts) or ₹${tier.monthlyPrice} for 30 days (up to ${tier.monthlyApplications} application attempts); up to ${tier.dailyMatches} daily matches.`).join('\n')}
+
+Manual application tools and ATS guidance remain free. Paid plans do not renew automatically or guarantee a job.
 
 ---
 
 ## Step 4: Intelligent Job Matching & Dispatch
 
-Once your preferences and subscription are active, the ApplyOne matching engine goes to work:
-1. **Curated Opportunity Scraping**: Our system continuously crawls verified employer career portals, angel networks, and hiring boards.
-2. **Relevance Filtering**: Roles that do not meet your minimum salary, location, or tech stack constraints are filtered out.
-3. **Automated Application Dispatch**: Tailored applications are submitted directly on your behalf, with exact timestamps logged to your candidate dashboard.
+When a verified paid plan is active, the worker is ready and you enable the agent:
+1. **Official Employer Listings**: ApplyOne imports listings from configured Greenhouse and Lever employer boards.
+2. **Relevance Matching**: The agent compares your confirmed skills, locations and preferences with available role details. Review eligibility and pay before applying.
+3. **Authorized Application Attempts**: Supported employer channels require your consent and verified eligibility. Unsupported forms and screening questions need your review; confirmed submissions are recorded separately from prepared or uncertain attempts.
 
 ---
 
 ## Step 5: Track Everything from Your Candidate Dashboard
 
 No more confusing spreadsheets or lost follow-up emails. In your **[ApplyOne Dashboard](/dashboard)**, you can view:
-- A live feed of every application dispatched (company name, role title, salary range, and job reference ID).
-- Status indicators tracking progress from Applied to Interview or Offer.
-- Direct employer communication guidelines.
+- Saved roles and application activity, including company, role title and available listing details.
+- Confirmed submissions and candidate-recorded progress, including interviews or offers when you update the record.
+- Links to official employer opportunities and any available handoff steps.
 
 When employers reach out for technical screenings or HR calls, they contact you directly using the verified email and phone number listed on your profile.
 
-Stop burning hours on manual form submissions. Let ApplyOne handle the top of the recruitment funnel so you can focus 100% of your energy on technical interview prep and coding practice.
+Use the **[official job directory](/jobs)** and application tracker to organize your search while you prepare for technical interviews. Optional automation never guarantees an interview or offer.
 `,
   },
   {
@@ -364,7 +366,7 @@ If you are currently completing an internship, follow these rules to maximize yo
 
 ## Discover Verified Internships and Full-Time Roles
 
-Whether you are seeking a paid internship or your first full-time role as a fresher in tech hubs like **[Pune](/internships/pune)** or **[Indore](/jobs/indore/freshers)**, ApplyOne helps you find verified openings and automates your applications. Learn more about our **[Career Plans & Automation](/pricing)** today.
+Whether you are seeking a paid internship or your first full-time role as a fresher in tech hubs like **[Pune](/internships/pune)** or **[Indore](/jobs/indore/freshers)**, ApplyOne helps you find official listings, prepare applications and maintain a clear record. Optional paid automation depends on service availability and authorization. Learn more about our **[Career Plans & Automation](/#pricing)** today.
 `,
   },
 ];

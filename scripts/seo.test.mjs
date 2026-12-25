@@ -89,3 +89,33 @@ test('loopback HTTP serves all 10 prerendered public URLs, noindex auth and 404s
     }
   }finally{await new Promise(resolve=>server.close(resolve));}
 });
+
+
+test('public page anchors and internal links lead to real routes; bold article links stay clickable',()=>{
+  const allPublic=new Map(urls.map(url=>{
+    const pathname=new URL(url).pathname;
+    return [pathname,read(resolveStatic(root,pathname).file)];
+  }));
+  for(const [pathname,html] of allPublic){
+    const links=Array.from(html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g),m=>m[1].replaceAll('&amp;','&'));
+    for(const href of links){
+      const target=new URL(href,site+pathname);
+      if(target.origin!==site)continue;
+      const result=resolveStatic(root,target.pathname);
+      assert.equal(result.status,200,pathname+' broken link: '+href);
+      if(target.hash){
+        const destination=allPublic.get(target.pathname);
+        assert.ok(destination,pathname+' fragment points to non-public page: '+href);
+        const ids=Array.from(destination.matchAll(/\bid="([^"]+)"/g),m=>m[1]);
+        assert.ok(ids.includes(decodeURIComponent(target.hash.slice(1))),pathname+' missing fragment target: '+href);
+      }
+    }
+    if(pathname.startsWith('/blog/')){
+      assert.doesNotMatch(html,/\[[^\]]+\]\(\/[^)]+\)/,pathname+' contains unresolved Markdown link');
+      assert.match(html,/href="\/#pricing"/,pathname+' pricing link must be clickable and target a real section');
+    }
+  }
+  const walkthrough=allPublic.get('/blog/how-to-apply-for-tech-jobs-through-applyone');
+  assert.doesNotMatch(walkthrough,/Uncapped application throughput|85%\+/);
+  assert.match(walkthrough,/150 application attempts/);
+});

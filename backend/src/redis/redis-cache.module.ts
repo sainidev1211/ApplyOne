@@ -30,8 +30,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
           };
         } catch (error) {
           logger.error(
-            `Failed to connect to Redis at ${redisUrl}. Falling back to in-memory cache.`,
-            error instanceof Error ? error.message : String(error),
+            'Redis cache connection failed. Falling back to in-memory cache.',
           );
           return { ttl: 60 * 1000 }; // Graceful fallback
         }

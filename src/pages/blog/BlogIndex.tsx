@@ -116,7 +116,7 @@ export default function BlogIndex() {
               Tired of Applying to Hundreds of Jobs Manually?
             </h3>
             <p className="max-w-2xl mx-auto text-blue-100 text-sm sm:text-base mb-6">
-              ApplyOne automatically matches you with verified positions, optimizes your resume for applicant tracking systems, and submits applications on your behalf.
+              Browse official openings, prepare relevant applications and track your progress with free manual tools. Paid matching and authorized submissions depend on service availability and your consent.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4">
               <Link to="/signup">
@@ -124,11 +124,9 @@ export default function BlogIndex() {
                   Get Started Free
                 </Button>
               </Link>
-              <Link to="/pricing">
-                <Button variant="outline" className="border-white text-white hover:bg-white/10 font-bold px-6 py-3">
-                  View Plans &rarr;
-                </Button>
-              </Link>
+              <a href="/#pricing" className="inline-flex items-center justify-center rounded-lg border border-white text-white hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white font-bold px-6 py-3">
+                View Plans &rarr;
+              </a>
             </div>
           </div>
         </Container>

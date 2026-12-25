@@ -51,7 +51,7 @@ export default function Subscriptions(){
           }catch(e){setCheckoutNotice((e as Error).message+' Refresh payment records to check status.');}finally{setCheckingOut(false)}
         },
         modal:{ondismiss:()=>{setCheckingOut(false);setCheckoutNotice('Checkout closed. No payment confirmed. Refresh records to check status.')}}});
-      widget.on('payment.failed',()=>{setCheckingOut(false);setCheckoutNotice('Payment failed. No payment confirmed.');});
+      widget.on('payment.failed',()=>{setCheckoutNotice('Payment failed. No payment confirmed. You can retry in the same checkout or close it.');});
       widget.open();
     }catch(e){setCheckoutNotice((e as Error).message);setCheckingOut(false);}
   };

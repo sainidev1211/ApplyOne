@@ -1,4 +1,5 @@
 import { registerAs } from '@nestjs/config';
+import { uploadSizeLimitMb } from './serverless-runtime.js';
 
 export default registerAs('app', () => {
   const portStr = process.env.PORT || process.env.BACKEND_PORT || '3000';
@@ -13,6 +14,6 @@ export default registerAs('app', () => {
     port,
     nodeEnv: process.env.NODE_ENV ?? 'development',
     uploadPath: process.env.UPLOAD_PATH ?? './uploads',
-    maxUploadSizeMb: parseInt(process.env.MAX_UPLOAD_SIZE_MB ?? '10', 10),
+    maxUploadSizeMb: uploadSizeLimitMb(),
   };
 });

@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import appConfig from './config/app.config.js';
 import jwtConfig from './config/jwt.config.js';
 import groqConfig from './config/groq.config.js';
+import { isServerlessRuntime } from './config/serverless-runtime.js';
 
 import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -54,6 +55,7 @@ import { AuditModule } from './audit/audit.module.js';
       load: [appConfig, jwtConfig, groqConfig],
       // One shared root .env; only VITE_* keys are exposed to the browser.
       envFilePath: '../.env',
+      ignoreEnvFile: isServerlessRuntime(),
     }),
 
     // Rate Limiting

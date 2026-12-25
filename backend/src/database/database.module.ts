@@ -2,6 +2,7 @@ import { Module, Global, Logger, OnModuleInit } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ConfigService, ConfigModule } from '@nestjs/config';
 import { PrismaService } from './prisma.service.js';
+import { mongoPoolOptions } from '../config/serverless-runtime.js';
 
 @Global()
 @Module({
@@ -17,6 +18,7 @@ import { PrismaService } from './prisma.service.js';
         }
         return {
           uri,
+          ...mongoPoolOptions(),
         };
       },
       inject: [ConfigService],
