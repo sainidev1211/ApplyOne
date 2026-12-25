@@ -1,31 +1,22 @@
 import React from 'react';
 import { Hero } from '@/features/marketing/components/Hero';
-import { CompanyLogos } from '@/features/marketing/components/CompanyLogos';
-import { Quote } from '@/features/marketing/components/Quote';
 import { Features } from '@/features/marketing/components/Features';
 import { Pricing } from '@/features/marketing/components/Pricing';
-import { WhyChooseUs } from '@/features/marketing/components/WhyChooseUs';
 import { Resources } from '@/features/marketing/components/Resources';
-import { AboutUs } from '@/features/marketing/components/AboutUs';
 import { Reviews } from '@/features/marketing/components/Reviews';
+import { AboutUs } from '@/features/marketing/components/AboutUs';
 import { FAQ } from '@/features/marketing/components/FAQ';
 import { SEO } from '@/components/shared/SEO';
 import { StructuredData } from '@/components/shared/StructuredData';
 
-import { plansApi } from '@/services/api/apiClient';
 
 export default function LandingPage() {
-  React.useEffect(() => {
-    // Preload pricing data in background
-    plansApi.getPublic().catch(() => {});
-  }, []);
-
   return (
     <>
       {/* SEO metadata */}
       <SEO
-        title="Job Application Automation Platform"
-        description="ApplyOne is a job application automation platform for students, freshers, and professionals. Discover job opportunities, manage your resume, and automate applications to internships, part-time jobs, and full-time roles."
+        title="Job Application Automation in India for Students and Freshers"
+        description="ApplyOne is a job application automation platform for students, freshers, and professionals. Browse verified Indian jobs and internships free. Explore paid application matching, preparation and authorized background automation when available."
         canonical="https://www.applyone.co.in/"
         
       />
@@ -36,14 +27,11 @@ export default function LandingPage() {
       {/* Existing landing page design */}
       <div className="flex flex-col">
         <Hero />
-        <CompanyLogos />
-        <Quote />
         <Features />
-        <WhyChooseUs />
         <Pricing />
+        <Reviews />
         <Resources />
         <FAQ />
-        <Reviews />
         <AboutUs />
       </div>
     </>

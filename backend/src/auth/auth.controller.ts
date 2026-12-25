@@ -22,6 +22,7 @@ import {
   ApiBody,
   ApiConsumes,
 } from '@nestjs/swagger';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
@@ -41,7 +42,15 @@ export class AuthController {
     return this.authService.signup(dto, file);
   }
 
+  @Get('google/config')
+  @ApiOperation({ summary: 'Public Google sign-in configuration; no client secrets' })
+  googleConfig() {
+    return this.authService.googleConfig();
+  }
+
   @Post('google')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Sign in or sign up with Google ID token credential' })
   async googleAuth(@Body() body: { credential: string }) {
@@ -80,6 +89,8 @@ export class AuthController {
   }
 
   @Post('forgot-password')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request a password reset email' })
   async forgotPassword(@Body() body: { email: string }) {
@@ -97,7 +108,15 @@ export class AuthController {
     return this.authService.resetPassword(body.token, body.newPassword);
   }
 
+  @Post('admin/login')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @HttpCode(HttpStatus.OK)
+  async adminLogin(@Body() dto: LoginDto) { return this.authService.login(dto, true); }
+
   @Post('login')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with email and password' })
   @ApiBody({ type: LoginDto })
@@ -109,7 +128,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT')
-  @ApiOperation({ summary: 'Logout (client-side token removal)' })
+  @ApiOperation({ summary: 'Revoke the current session token' })
   logout(@Req() req: any) {
     const token = req.headers.authorization?.split(' ')[1];
     return this.authService.logout(token);

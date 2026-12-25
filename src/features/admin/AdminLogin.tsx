@@ -15,7 +15,6 @@ export default function AdminLogin() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,7 +25,7 @@ export default function AdminLogin() {
 
     setLoading(true);
     try {
-      const result = await signIn(email.trim(), password);
+      const result = await signIn(email.trim(), password, true);
       if (result.success) {
         toast.success('Admin Authenticated', 'Welcome to the ApplyOne Executive Portal.');
         navigate('/portal-access');
@@ -117,7 +116,7 @@ export default function AdminLogin() {
                   <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-3 text-slate-400 hover:text-white" aria-label={showPassword ? 'Hide password' : 'Show password'}>{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
                 </div>
               </div>
-              <div className="flex items-center justify-between text-xs"><label className="flex items-center gap-2 text-slate-400"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="accent-cyan-500" /> Remember this device</label><a href="/forgot-password" className="text-cyan-400 hover:text-cyan-300">Forgot password?</a></div>
+              <div className="flex items-center justify-between text-xs"><span className="text-slate-400">Protected access</span><a href="/forgot-password" className="text-cyan-400 hover:text-cyan-300">Forgot password?</a></div>
 
               <Button
                 type="submit"

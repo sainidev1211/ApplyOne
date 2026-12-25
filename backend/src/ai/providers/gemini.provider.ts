@@ -8,11 +8,12 @@ import { GoogleGenAI } from '@google/genai';
 
 @Injectable()
 export class GeminiProvider implements IAiProvider {
-  private readonly ai: GoogleGenAI;
+  private readonly ai: GoogleGenAI | null;
 
   constructor() {
     // Reads GEMINI_API_KEY from process.env
-    this.ai = new GoogleGenAI({});
+    const key=process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+    this.ai = key && process.env.LOCAL_ONLY !== 'true' ? new GoogleGenAI({apiKey:key}) : null;
   }
 
   getProviderName(): string {
@@ -20,6 +21,7 @@ export class GeminiProvider implements IAiProvider {
   }
 
   async generateContent(request: AiPromptRequest): Promise<AiPromptResponse> {
+    if (!this.ai) throw new InternalServerErrorException('Gemini is not configured.');
     try {
       // In @google/genai, system instructions are configured in 'config'
       const config: any = {

@@ -18,12 +18,14 @@ export class JobsService {
   }
 
   async search(query: JobSearchQueryDto) {
-    const page = Number(query.page) || 1;
-    const limit = Number(query.limit) || 10;
+    const page = Math.min(200,Math.max(1,Math.floor(Number(query.page)||1)));
+    const limit = Math.min(100,Math.max(1,Math.floor(Number(query.limit)||10)));
     const skip = (page - 1) * limit;
 
     const where: Prisma.JobWhereInput = {
       status: 'ACTIVE',
+      deletedAt:null,
+      OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}],
       ...(query.company && { companyId: query.company }),
       ...(query.role && {
         title: { contains: query.role, mode: 'insensitive' },
@@ -87,7 +89,7 @@ export class JobsService {
 
     return this.prisma.job.update({
       where: { id },
-      data: { status: 'ARCHIVED' as any }, // Prisma schema uses EXPIRED/CLOSED
+      data: { status: 'CLOSED' }, // Prisma schema uses EXPIRED/CLOSED
     });
   }
 }

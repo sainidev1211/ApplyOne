@@ -3,6 +3,8 @@ import {
   Post,
   Body,
   BadRequestException,
+  UnauthorizedException,
+  ForbiddenException,
   UseGuards,
   Request,
 } from '@nestjs/common';
@@ -16,6 +18,8 @@ import { Model } from 'mongoose';
 import { Payment } from './schemas/payment.schema.js';
 import { Subscription } from '../subscriptions/schemas/subscription.schema.js';
 import { Plan } from '../plans/schemas/plan.schema.js';
+import { settleTestCapture } from './test-checkout.js';
+import { gatewayMode, settleLiveCapture } from './live-checkout.js';
 
 class VerifyDto {
   @ApiProperty()
@@ -45,48 +49,21 @@ export class RazorpayController {
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Verify Razorpay signature and activate subscription' })
   async verify(@Request() req: any, @Body() dto: VerifyDto) {
-    if (!dto.razorpay_payment_id || !dto.razorpay_order_id || !dto.razorpay_signature)
-      throw new BadRequestException('Missing verification fields');
-
-    const payment = await this.paymentModel.findOne({ razorpayOrderId: dto.razorpay_order_id }).lean();
-    if (!payment) throw new BadRequestException('Payment record not found');
-
-    if (payment.status === 'SUCCESS') return { success: true, alreadyProcessed: true };
-
-    const verified = await this.razorpayProvider.verifyPayment({
-      gatewayOrderId: dto.razorpay_order_id,
-      transactionId: dto.razorpay_payment_id,
-      signature: dto.razorpay_signature,
-    });
-
-    if (!verified) return { success: false };
-
-    const paidAt = new Date();
-
-    // Compute subscription dates based on plan (default 1 month)
-    const plan = await this.planModel.findOne({ id: payment.planId }).lean();
-    const startDate = paidAt;
-    const expiresAt = new Date(startDate);
-    expiresAt.setMonth(expiresAt.getMonth() + 1);
-
-    // Idempotent updates
-    await this.paymentModel.updateOne({ _id: payment._id }, {
-      status: 'SUCCESS',
-      razorpayPaymentId: dto.razorpay_payment_id,
-      paidAt,
-      verifiedAt: new Date(),
-    });
-
-    await this.subscriptionModel.updateOne({ _id: payment.subscriptionId }, {
-      status: 'ACTIVE',
-      startDate,
-      expiresAt,
-      remainingJobCredits: plan?.jobCredits ?? 0,
-      remainingAiCredits: plan?.aiCredits ?? 0,
-      remainingResumeCredits: plan?.resumeCredits ?? 0,
-      remainingAtsCredits: plan?.atsCredits ?? 0,
-    });
-
-    return { success: true };
+    const mode=gatewayMode();
+    if(!mode)throw new ForbiddenException('Checkout is not configured.');
+    const testMode=mode==='TEST';
+    if(req.user.role!=='USER')throw new ForbiddenException('Candidate account required.');
+    if(!/^order_[A-Za-z0-9]+$/.test(dto.razorpay_order_id)||!/^pay_[A-Za-z0-9]+$/.test(dto.razorpay_payment_id))throw new BadRequestException('Invalid gateway identifiers');
+    const payment=await this.paymentModel.findOne({razorpayOrderId:dto.razorpay_order_id,userId:req.user.id,testMode}).lean();
+    if(!payment)throw new BadRequestException('Payment record not found');
+    if(!(await this.razorpayProvider.verifyPayment({gatewayOrderId:payment.razorpayOrderId,transactionId:dto.razorpay_payment_id,signature:dto.razorpay_signature})))throw new UnauthorizedException('Payment signature verification failed.');
+    const entity=await this.razorpayProvider.fetchCapturedPayment(dto.razorpay_payment_id);
+    if(testMode){
+      if(!(await settleTestCapture(this.paymentModel,payment,entity)))throw new BadRequestException('Test capture is not confirmed.');
+      return {status:'TEST_CAPTURED',testMode:true};
+    }
+    const order=await this.razorpayProvider.fetchOrder(dto.razorpay_order_id);
+    if(!(await settleLiveCapture(this.paymentModel,this.subscriptionModel,payment,entity,order)))throw new BadRequestException('Captured payment and exact order are not confirmed. Refresh payment history later.');
+    return {status:'SUCCESS',testMode:false,subscriptionId:payment.id};
   }
 }

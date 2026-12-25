@@ -1,15 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service.js';
-import { AiService } from '../ai/core/ai.service.js';
-import { KnowledgeBaseService } from '../knowledge-base/knowledge-base.service.js';
+import { PlanAssistantService } from './plan-assistant.service.js';
 import { CreateChatSessionDto, SendMessageDto } from './dto/chat.dto.js';
 
 @Injectable()
 export class ChatService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly aiService: AiService,
-    private readonly knowledgeBaseService: KnowledgeBaseService,
+    private readonly assistant:PlanAssistantService,
   ) {}
 
   async getConversations(userId: string) {
@@ -54,59 +52,14 @@ export class ChatService {
     });
   }
 
-  async sendMessage(userId: string, sessionId: string, dto: SendMessageDto) {
-    // 1. Verify Session
-    const session = await this.getConversation(userId, sessionId);
-
-    // 2. Save User Message
-    const userMessage = await this.prisma.chatMessage.create({
-      data: {
-        sessionId,
-        role: 'USER',
-        content: dto.content,
-      },
-    });
-
-    // 3. Build Context using RAG (Knowledge Base)
-    const ragContext = await this.knowledgeBaseService.retrieveContext(
-      dto.content,
-    );
-
-    // 4. Build Conversation History Context
-    const history = session.messages
-      .slice(-5)
-      .map((m: any) => `${m.role}: ${m.content}`)
-      .join('\n');
-
-    // 5. Call AiCoreEngine
-    // Note: this uses the new AI Core Engine pattern
-    const aiResponse = await this.aiService.executeFeature({
-      userId,
-      featureName: 'CHATBOT',
-      variables: {
-        context: ragContext,
-        history: history,
-        user_input: dto.content,
-      },
-      requiredCredits: 1, // Deduct 1 credit per chat message
-    });
-
-    // 6. Save AI Response
-    const assistantMessage = await this.prisma.chatMessage.create({
-      data: {
-        sessionId,
-        role: 'ASSISTANT',
-        content:
-          typeof aiResponse === 'string'
-            ? aiResponse
-            : JSON.stringify(aiResponse),
-      },
-    });
-
-    return {
-      userMessage,
-      assistantMessage,
-    };
+  async sendMessage(user:{id:string;role:string},sessionId:string,dto:SendMessageDto) {
+    const reply=await this.assistant.reply(user,{content:dto.content});
+    await this.getConversation(user.id,sessionId);
+    const [userMessage,assistantMessage]=await this.prisma.$transaction([
+      this.prisma.chatMessage.create({data:{sessionId,role:'USER',content:dto.content.slice(0,1500)}}),
+      this.prisma.chatMessage.create({data:{sessionId,role:'ASSISTANT',content:reply.content}}),
+    ]);
+    return {userMessage,assistantMessage};
   }
 
   async submitFeedback(userId: string, messageId: string, feedback: number) {

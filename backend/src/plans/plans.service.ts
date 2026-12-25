@@ -4,57 +4,11 @@ import { Model } from 'mongoose';
 import { CreatePlanDto, UpdatePlanDto } from './dto/plan.dto.js';
 import { Plan, PlanDocument } from './schemas/plan.schema.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { enabled } from '../payments/test-checkout.js';
 
-const DEFAULT_PUBLIC_PLANS = [
-  {
-    id: 'professional',
-    slug: 'professional',
-    name: 'Professional',
-    description: 'Essential matching and dispatch tools to jumpstart your applications.',
-    monthlyPrice: 999,
-    yearlyPrice: 10990,
-    currency: 'INR',
-    jobCredits: 10,
-    aiCredits: 0,
-    resumeCredits: 0,
-    atsCredits: 0,
-    features: ['Upto 10 daily job matches', '10 credits/month', '50-60 applications/month'],
-    status: 'ACTIVE',
-    displayOrder: 1,
-  },
-  {
-    id: 'premium',
-    slug: 'premium',
-    name: 'Premium',
-    description: 'Perfect for active job candidates hunting for multiple interview invites.',
-    monthlyPrice: 1299,
-    yearlyPrice: 13990,
-    currency: 'INR',
-    jobCredits: 20,
-    aiCredits: 0,
-    resumeCredits: 0,
-    atsCredits: 1,
-    features: ['Upto 15 daily job matches', '20 credits/month', '80-100 applications/month', 'ATS Score Checker'],
-    status: 'ACTIVE',
-    displayOrder: 2,
-  },
-  {
-    id: 'elite',
-    slug: 'elite',
-    name: 'Elite',
-    description: 'Advanced automation features designed for rapid placement campaigns.',
-    monthlyPrice: 1499,
-    yearlyPrice: 15990,
-    currency: 'INR',
-    jobCredits: 30,
-    aiCredits: 0,
-    resumeCredits: 0,
-    atsCredits: 1,
-    features: ['Upto 25 daily job matches', '30 credits/month', '150 applications/month', 'ATS Score Checker'],
-    status: 'ACTIVE',
-    displayOrder: 3,
-  },
-];
+const DEFAULT_PUBLIC_PLANS = ['professional','premium','elite'].map((id,index)=>({
+  id,slug:id,name:id.charAt(0).toUpperCase()+id.slice(1),description:'Proposed monthly package; checkout and paid entitlements are not enabled.',monthlyPrice:[299,399,499][index],currency:'INR',jobCredits:0,aiCredits:0,resumeCredits:0,atsCredits:0,features:['Private workspace','Role and skill matching','Reviewable application queue','Verified receipt history',`Planned daily preparation allowance: ${[3,5,10][index]}`],status:'INACTIVE',displayOrder:index+1,
+}));
 
 @Injectable()
 export class PlansService implements OnModuleInit {
@@ -77,13 +31,13 @@ export class PlansService implements OnModuleInit {
   }
 
   private async ensureSeeded() {
-    if (this.isSeeded) return;
+    if (this.isSeeded || !enabled()) return;
     try {
       // Upsert default plans
       for (const plan of DEFAULT_PUBLIC_PLANS) {
         await this.planModel.findOneAndUpdate(
           { id: plan.id },
-          { $set: { ...plan } },
+          { $setOnInsert: { ...plan } },
           { upsert: true, new: true, setDefaultsOnInsert: true },
         );
       }
@@ -131,6 +85,7 @@ export class PlansService implements OnModuleInit {
   }
 
   async getPublicPlans(): Promise<any[]> {
+    if (!enabled()) return DEFAULT_PUBLIC_PLANS.map(p=>({...p,preview:true,dailyPriceApprox:Number((p.monthlyPrice/30).toFixed(2))}));
     const now = Date.now();
     if (this.cachedPublicPlans && (now - this.cacheTimestamp < this.CACHE_TTL_MS)) {
       return this.cachedPublicPlans;

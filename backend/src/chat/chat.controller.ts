@@ -9,6 +9,7 @@ import {
   Request,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { PlanAssistantService } from './plan-assistant.service.js';
 import { ChatService } from './chat.service.js';
 import {
   CreateChatSessionDto,
@@ -22,7 +23,10 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 @UseGuards(JwtAuthGuard)
 @Controller('chat')
 export class ChatController {
-  constructor(private readonly chatService: ChatService) {}
+  constructor(private readonly chatService: ChatService,private readonly assistant:PlanAssistantService) {}
+
+  @Get('access') access(@Request() req:any){return this.assistant.access(req.user);}
+  @Post('assistant') assistantMessage(@Request() req:any,@Body() body:any){return this.assistant.reply(req.user,body);}
 
   @Get('conversations')
   @ApiOperation({ summary: 'Get all active conversations' })
@@ -51,7 +55,7 @@ export class ChatController {
   @Post('message')
   @ApiOperation({ summary: 'Send a message to the AI Chatbot' })
   sendMessage(@Request() req: any, @Body() dto: SendMessageDto) {
-    return this.chatService.sendMessage(req.user.id, dto.sessionId, dto);
+    return this.chatService.sendMessage(req.user, dto.sessionId, dto);
   }
 
   @Post('feedback')

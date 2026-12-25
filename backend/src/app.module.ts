@@ -16,6 +16,7 @@ import { UsersModule } from './users/users.module';
 import { ResumeModule } from './resume/resume.module';
 import { CompaniesModule } from './companies/companies.module';
 import { JobsModule } from './jobs/jobs.module';
+import { SavedJobsModule } from './saved-jobs/saved-jobs.module.js';
 import { ApplicationsModule } from './applications/applications.module';
 import { EmployeesModule } from './employees/employees.module';
 import { AdminModule } from './admin/admin.module';
@@ -34,6 +35,9 @@ import { JobImportModule } from './job-import/job-import.module.js';
 import { JobAutomationModule } from './job-automation/job-automation.module.js';
 import { SearchModule } from './search/search.module.js';
 import { AiAnalyticsModule } from './ai-analytics/ai-analytics.module.js';
+import { OperationalSheetsModule } from './operational-sheets/operational-sheets.module.js';
+import { CompanyIdentityModule } from './agent/company-identity.module.js';
+import { AgentModule } from './agent/agent.module.js';
 import { CampaignsModule } from './campaigns/campaigns.module.js';
 
 // Production Infrastructure Modules
@@ -72,6 +76,7 @@ import { AuditModule } from './audit/audit.module.js';
     ResumeModule,
     CompaniesModule,
     JobsModule,
+    SavedJobsModule,
     ApplicationsModule,
     EmployeesModule,
     AdminModule,
@@ -91,6 +96,9 @@ import { AuditModule } from './audit/audit.module.js';
     SearchModule,
     AiAnalyticsModule,
     CampaignsModule,
+    AgentModule,
+    CompanyIdentityModule,
+    OperationalSheetsModule,
     RedisCacheModule,
     QueueModule.register(),
     NotificationsModule,

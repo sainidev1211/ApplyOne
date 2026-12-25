@@ -6,7 +6,7 @@ import { isProtectedAdminAccount } from '../constants/protected-admin.js';
 export class ProtectedAdminUserDashboardGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const { user } = context.switchToHttp().getRequest();
-    if (isProtectedAdminAccount(user)) {
+    if (user?.role !== "USER" || isProtectedAdminAccount(user)) {
       throw new ForbiddenException('The executive admin account is not a candidate dashboard account.');
     }
     return true;

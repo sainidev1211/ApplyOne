@@ -17,6 +17,7 @@ import {
 import { Plan, PlanDocument } from '../../plans/schemas/plan.schema.js';
 import { PaginationQueryDto } from '../../users/dto/pagination-query.dto.js';
 import { randomUUID } from 'crypto';
+import { entitlement } from '../../agent/entitlement.js';
 import { UpdateUserDashboardDto } from '../dto/update-dashboard-metrics.dto.js';
 import {
   isProtectedAdminAccount,
@@ -107,38 +108,18 @@ export class AdminUsersService {
     }
 
     const snapshot = new Map();
-
-    for (const userId of uniqueIds) {
-      const subscription = subMap.get(userId) || null;
-      const payment = paymentMap.get(userId) || null;
-
-      const plan = subscription
-        ? planMap.get(String(subscription.planId))
-        : null;
-
-      snapshot.set(userId, {
-        subscriptionInfo: {
-          planName: plan?.name || subscription?.planId || 'Free',
-          startDate: subscription?.startDate || null,
-          expiresAt: subscription?.expiresAt || null,
-          status: subscription?.status || 'TRIAL',
-          autoRenew: subscription?.autoRenew ?? true,
-          amount: payment?.amount ?? null,
-          currency: payment?.currency || plan?.currency || 'INR',
-        },
-
-        paymentInfo: {
-          status: payment?.status || 'NO_PAYMENT',
-          amount: payment?.amount ?? null,
-          currency: payment?.currency || plan?.currency || 'INR',
-          paymentId:
-            payment?.razorpayPaymentId || payment?.id || null,
-          gatewayOrderId: payment?.razorpayOrderId || null,
-          paidAt: payment?.paidAt || null,
-          method: payment?.razorpayPaymentId ? 'RAZORPAY' : 'DB',
-        },
+    await Promise.all(uniqueIds.map(async userId=>{
+      const access=await entitlement(this.userModel.db,userId), purchased=await entitlement(this.userModel.db,userId,new Date(),{ignoreServiceTier:true});
+      const subscription=purchased.subscriptionId?subscriptions.find(s=>s.id===purchased.subscriptionId)||null:subMap.get(userId)||null;
+      const payment=subscription?payments.find(p=>p.subscriptionId===subscription.id&&p.status==='SUCCESS'&&p.testMode===false)||paymentMap.get(userId)||null:paymentMap.get(userId)||null;
+      const plan=subscription?planMap.get(String(subscription.planId)):null;
+      const pretty=(slug?:string)=>slug?slug[0].toUpperCase()+slug.slice(1):'Free';
+      snapshot.set(userId,{
+        entitlement:access,purchasedEntitlement:purchased,
+        subscriptionInfo:{id:subscription?.id||null,planName:access.allowed?pretty(access.planSlug):'Free',purchasedPlanName:purchased.allowed?pretty(purchased.planSlug):null,recordedPlanName:plan?.name||null,startDate:subscription?.startDate||null,expiresAt:subscription?.expiresAt||null,billingPeriod:subscription?.billingPeriod||'MONTH',status:access.allowed?'ACTIVE_PAID':purchased.allowed?'RESTRICTED':subscription?.status==='ACTIVE'?'UNVERIFIED_OR_EXPIRED':subscription?.status||'FREE',autoRenew:false,amount:payment?.amount??null,currency:payment?.currency||'INR'},
+        paymentInfo:{status:payment?.status||'NO_PAYMENT',amount:payment?.amount??null,currency:payment?.currency||'INR',testMode:payment?.testMode===true,paymentId:payment?.razorpayPaymentId||payment?.id||null,gatewayOrderId:payment?.razorpayOrderId||null,paidAt:payment?.paidAt||null,method:payment?.razorpayPaymentId?'RAZORPAY':'DB'}
       });
-    }
+    }));
 
     return snapshot;
   }
@@ -157,10 +138,10 @@ export class AdminUsersService {
 
     const skip = (page - 1) * limit;
 
-    const filter: Record<string, any> = {};
+    const filter: Record<string, any> = {role:'USER'};
 
     if (query.search?.trim()) {
-      const searchRegex = new RegExp(query.search.trim(), 'i');
+      const searchRegex = new RegExp(query.search.trim().slice(0,100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
       filter.$or = [
         { email: searchRegex },
@@ -175,7 +156,7 @@ export class AdminUsersService {
     }
 
     if (query.hasResume === 'true') {
-      filter.$or = [
+      filter.$and = [...(filter.$and || []), {$or:[
         {
           resumeFileName: {
             $exists: true,
@@ -187,12 +168,13 @@ export class AdminUsersService {
             $exists: true,
           },
         },
-      ];
+      ]}];
     }
 
     const [items, total] = await Promise.all([
       this.userModel
         .find(filter)
+        .select('_id email fullName phone accountType role hasExperience companyName roleDetails employmentTypes expectedPackageFullTime lastMonthlyPackage resumeFileName resumes.id resumes.fileName resumes.status isActive isVerified dashboardData.recommendedPlan createdAt updatedAt lastLoginAt')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
@@ -266,7 +248,8 @@ export class AdminUsersService {
         isActive: u.isActive ?? true,
         isVerified: u.isVerified ?? false,
 
-        dashboardData: u.dashboardData || {},
+        dashboardData:{recommendedPlan:u.dashboardData?.recommendedPlan||null,currentPlan:billing.subscriptionInfo.planName},
+        entitlement:billing.entitlement,purchasedEntitlement:billing.purchasedEntitlement,
 
         notificationCount:
           u.notifications?.length || 0,
@@ -300,6 +283,7 @@ export class AdminUsersService {
   async findOne(id: string) {
     const user = await this.userModel
       .findById(id)
+      .select('-passwordHash -resetPasswordTokenHash -resetPasswordExpiresAt -googleId -authVersion -resumes.fileData -resumes.extractedText')
       .lean()
       .exec();
 
@@ -336,8 +320,10 @@ export class AdminUsersService {
         },
       };
 
+    const [billingHistory,adminEvents]=await Promise.all([this.paymentModel.find({userId:id}).sort({createdAt:-1}).limit(30).select("id planId billingPeriod amount currency status testMode paidAt verifiedAt createdAt").lean().exec(),this.userModel.db.collection("admin_candidate_audit").find({userId:id},{projection:{_id:0,action:1,details:1,createdAt:1,actorId:1}}).sort({createdAt:-1}).limit(25).toArray()]);
     return {
       id: user._id || user.email,
+      billingHistory,adminEvents,
       email: user.email,
       fullName: user.fullName,
       phone: user.phone || null,
@@ -368,6 +354,7 @@ export class AdminUsersService {
       linkedinUrl: user.linkedinUrl || null,
       githubUrl: user.githubUrl || null,
       portfolioUrl: user.portfolioUrl || null,
+      education:user.education||null,qualifications:user.qualifications||null,skills:user.skills||[],currentCompany:user.currentCompany||null,currentPosition:user.currentPosition||null,experienceYears:user.experienceYears??null,country:user.country||null,city:user.city||null,timezone:user.timezone||null,noticePeriodDays:user.noticePeriodDays??null,workAuthorization:user.workAuthorization||null,profileCompleted:user.profileCompleted===true,
 
       resumeFileName:
         user.resumeFileName || null,
@@ -405,25 +392,12 @@ export class AdminUsersService {
       preferences:
         user.preferences || {},
 
-      dashboardData:
-        user.dashboardData || {
-          currentPlan: 'Free',
-          remainingCredits: {
-            job: 10,
-            ai: 5,
-            resume: 3,
-            ats: 5,
-          },
-          applicationsCount: 0,
-          interviewCount: 0,
-          offerCount: 0,
-          jobsInProgress: 0,
-          adminMessage: '',
-        },
+      dashboardData:{currentPlan:billing.subscriptionInfo.planName,recommendedPlan:user.dashboardData?.recommendedPlan||null,adminMessage:user.dashboardData?.adminMessage||''},
 
       notifications:
         user.notifications || [],
 
+      entitlement:billing.entitlement,purchasedEntitlement:billing.purchasedEntitlement,
       subscriptionInfo:
         billing.subscriptionInfo,
 
@@ -459,7 +433,7 @@ export class AdminUsersService {
     resumeId?: string,
   ) {
     const user = await this.userModel
-      .findById(userId)
+      .findById(userId).select("email role resumes")
       .exec();
 
     if (!user) {
@@ -477,12 +451,13 @@ export class AdminUsersService {
         )
       : null;
 
+    if(resumeId&&!resume)throw new NotFoundException('Requested résumé was not found.');
     if (!resume) {
       resume =
         resumes.find(
-          (r: any) => r.isDefault,
+          (r: any) => r.isDefault&&r.status==='ACTIVE',
         ) ||
-        resumes[0];
+        resumes.find((r:any)=>r.status==='ACTIVE');
     }
 
     if (!resume) {
@@ -491,15 +466,15 @@ export class AdminUsersService {
       );
     }
 
+    this.assertNotProtectedAdmin(user);
+    if(user.role!=='USER'||resume.status!=='ACTIVE')throw new NotFoundException('Active candidate résumé unavailable.');
     const buffer =
       this._extractResumeBuffer(resume);
 
     if (buffer && buffer.length > 0) {
-      return {
-        resume,
-        buffer,
-        filePath: null,
-      };
+      const mime=String(resume.mimeType||'application/octet-stream');
+      if(mime==='application/pdf'&&!buffer.subarray(0,5).equals(Buffer.from('%PDF-')))throw new BadRequestException('Stored PDF content is invalid.');
+      return {resume,buffer,filePath:null};
     }
 
     throw new NotFoundException(
@@ -619,7 +594,20 @@ export class AdminUsersService {
     }
 
     this.assertNotProtectedAdmin(user);
-
+    if(user.role!=='USER')throw new ForbiddenException('Protected non-candidate account.');
+    if(data.role!==undefined&&data.role!=='USER')throw new ForbiddenException('Candidate role cannot be elevated here.');
+    if(data.email!==undefined&&data.email!==user.email)throw new BadRequestException('Account email changes require a verified identity workflow.');
+    if(data.newPassword)throw new BadRequestException('Use the account password reset process.');
+    if(data.isVerified!==undefined&&data.isVerified!==user.isVerified)throw new BadRequestException('Email verification cannot be assigned manually.');
+    if(data.isActive!==undefined&&typeof data.isActive!=='boolean')throw new BadRequestException('Invalid account state.');
+    for(const key of ['education','qualifications','currentCompany','currentPosition','country','city','timezone','workAuthorization']){
+      if(data[key]!==undefined){if(typeof data[key]!=='string'||data[key].length>300)throw new BadRequestException('Invalid '+key);(user as any)[key]=data[key].trim()||undefined;}
+    }
+    if(data.skills!==undefined){if(!Array.isArray(data.skills)||data.skills.length>100||data.skills.some((x:any)=>typeof x!=='string'||x.length>100))throw new BadRequestException('Invalid skills');user.skills=data.skills;}
+    for(const key of ['experienceYears','noticePeriodDays']){
+      if(data[key]!==undefined){if(!Number.isFinite(data[key])||data[key]<0||data[key]>(key==='experienceYears'?80:365))throw new BadRequestException('Invalid '+key);(user as any)[key]=data[key];}
+    }
+    if(data.isActive!==undefined&&data.isActive!==user.isActive)user.authVersion=(user.authVersion??0)+1;
     if (data.fullName !== undefined) {
       user.fullName =
         data.fullName.trim();
@@ -631,10 +619,7 @@ export class AdminUsersService {
         undefined;
     }
 
-    if (data.accountType !== undefined) {
-      user.accountType =
-        data.accountType;
-    }
+    if (data.accountType !== undefined) {if(!['STUDENT','FRESHER','PROFESSIONAL'].includes(data.accountType))throw new BadRequestException('Invalid account type');user.accountType=data.accountType;}
 
     if (data.role !== undefined) {
       user.role =
@@ -658,14 +643,7 @@ export class AdminUsersService {
         undefined;
     }
 
-    if (data.employmentTypes !== undefined) {
-      user.employmentTypes =
-        Array.isArray(
-          data.employmentTypes,
-        )
-          ? data.employmentTypes
-          : [];
-    }
+    if (data.employmentTypes !== undefined) {if(!Array.isArray(data.employmentTypes)||data.employmentTypes.some((t:any)=>!['FULL_TIME','PART_TIME','INTERNSHIP','CONTRACT','FREELANCE'].includes(t)))throw new BadRequestException('Invalid employment preference.');user.employmentTypes=data.employmentTypes;}
 
     if (
       data.expectedPackageFullTime !==
@@ -738,11 +716,10 @@ export class AdminUsersService {
       data.newPassword &&
       data.newPassword.length >= 8
     ) {
-      user.passwordHash =
-        await bcrypt.hash(
-          data.newPassword,
-          12,
-        );
+      if (Buffer.byteLength(data.newPassword)>72 || !/[A-Z]/.test(data.newPassword) || !/[a-z]/.test(data.newPassword) || !/\d/.test(data.newPassword)) throw new BadRequestException('Password must include uppercase, lowercase and a number, at most 72 bytes.');
+      user.passwordHash = await bcrypt.hash(data.newPassword, 12);
+      user.authVersion = (user.authVersion ?? 0) + 1;
+      user.resetPasswordTokenHash = undefined; user.resetPasswordExpiresAt = undefined;
     }
 
     await user.save();
@@ -758,293 +735,39 @@ export class AdminUsersService {
   // UPDATE DASHBOARD
   // ──────────────────────────────────────────────────────────────────────────
 
-  async updateUserDashboard(
-    id: string,
-    dashboardData: UpdateUserDashboardDto,
-  ) {
-    const user =
-      await this.userModel
-        .findById(id)
-        .exec();
+  async recordAdminEvent(actorId:string|undefined,userId:string,action:string,details:Record<string,unknown>={}){
+    if(!actorId)throw new ForbiddenException('Administrator identity required.');
+    await this.userModel.db.collection('admin_candidate_audit').insertOne({actorId,userId,action,details,createdAt:new Date()});
+  }
 
-    if (!user) {
-      throw new NotFoundException(
-        `User with ID "${id}" not found`,
-      );
+  async changeServicePlan(id:string,body:{plan?:string;reason?:string},actorId:string){
+    const target=String(body?.plan||'').toLowerCase(), tiers=['free','professional','premium','elite'];
+    if(!tiers.includes(target)||typeof body.reason!=='string'||!body.reason.trim()||body.reason.length>400)throw new BadRequestException('Choose a valid plan and enter the reason.');
+    const user=await this.userModel.findById(id).select('email role dashboardData').exec();
+    if(!user)throw new NotFoundException('Candidate not found');
+    this.assertNotProtectedAdmin(user);if(user.role!=='USER')throw new ForbiddenException('Only candidate plans may be changed.');
+    const purchased=await entitlement(this.userModel.db,id,new Date(),{ignoreServiceTier:true});
+    if(purchased.reason==='ENTITLEMENT_UNAVAILABLE')throw new BadRequestException('Payment entitlement could not be verified.');
+    // A higher level is a recommendation for a future purchase, not an activation.
+    const canRestrict=purchased.allowed&&purchased.subscriptionId&&tiers.indexOf(target)<=tiers.indexOf(purchased.planSlug);
+    await this.recordAdminEvent(actorId,id,'PLAN_SELECTION_REQUESTED',{requested:target,purchased:purchased.planSlug||'free',mode:canRestrict?'SERVICE_RESTRICTION':'RECOMMENDATION',reason:body.reason.trim()});
+    if(canRestrict){
+      const changed=await this.subscriptionModel.updateOne({id:purchased.subscriptionId,userId:id,status:'ACTIVE',expiresAt:{$gt:new Date()}},{$set:{serviceTier:target,autoRenew:false}});
+      if(changed.matchedCount!==1)throw new BadRequestException('Purchased access changed; refresh and retry.');
     }
-
-    this.assertNotProtectedAdmin(user);
-
-    const previousPlan =
-      user.dashboardData?.currentPlan;
-
-    const {
-      dashboardMetrics,
-      ...restDashboardData
-    } = dashboardData;
-
-    const safeDashboardData: Record<
-      string,
-      any
-    > = restDashboardData;
-
-    const currentMetrics =
-      (user.dashboardData as any)
-        ?.dashboardMetrics || {};
-
-    if (
-      dashboardMetrics !==
-      undefined
-    ) {
-      if (
-        !dashboardMetrics ||
-        typeof dashboardMetrics !==
-          'object' ||
-        Array.isArray(
-          dashboardMetrics,
-        )
-      ) {
-        throw new BadRequestException(
-          'dashboardMetrics must be an object',
-        );
-      }
-
-      const allowedMetrics = [
-        'applications',
-        'responses',
-        'interviews',
-        'offers',
-        'rejected',
-        'shortlisted',
-      ];
-
-      const metricPatch: Record<
-        string,
-        string
-      > = {};
-
-      const requestedMetrics =
-        dashboardMetrics as Record<
-          string,
-          unknown
-        >;
-
-      for (
-        const key of allowedMetrics
-      ) {
-        if (
-          requestedMetrics[key] !==
-          undefined
-        ) {
-          const value =
-            requestedMetrics[key];
-
-          if (
-            typeof value !==
-              'string' &&
-            typeof value !==
-              'number'
-          ) {
-            throw new BadRequestException(
-              `${key} must be text`,
-            );
-          }
-
-          metricPatch[key] =
-            String(value);
-        }
-      }
-
-      safeDashboardData.dashboardMetrics =
-        {
-          ...currentMetrics,
-          ...metricPatch,
-        };
-    }
-
-    user.dashboardData = {
-      ...(user.dashboardData || {}),
-      ...safeDashboardData,
-      updatedAt: new Date(),
-    };
-
-    // Sync subscription when admin assigns a plan.
-    if (
-      dashboardData.currentPlan &&
-      dashboardData.currentPlan !==
-        'Free'
-    ) {
-      try {
-        const planSlug =
-          String(
-            dashboardData.currentPlan,
-          ).toLowerCase();
-
-        const plan =
-          await this.planModel
-            .findOne({
-              $or: [
-                { id: planSlug },
-                {
-                  name: new RegExp(
-                    `^${dashboardData.currentPlan}$`,
-                    'i',
-                  ),
-                },
-              ],
-            })
-            .lean()
-            .exec();
-
-        const startDate =
-          new Date();
-
-        const expiresAt =
-          new Date();
-
-        expiresAt.setMonth(
-          expiresAt.getMonth() + 1,
-        );
-
-        await this.subscriptionModel.updateMany(
-          {
-            userId: id,
-            status: {
-              $in: [
-                'ACTIVE',
-                'TRIAL',
-              ],
-            },
-          },
-          {
-            $set: {
-              status: 'CANCELLED',
-              cancellationReason:
-                'Admin plan update',
-            },
-          },
-        );
-
-        await this.subscriptionModel.create(
-          {
-            userId: id,
-            planId: plan
-              ? plan.id
-              : planSlug,
-
-            status: 'ACTIVE',
-
-            startDate,
-            expiresAt,
-
-            autoRenew: true,
-
-            remainingJobCredits:
-              Number(
-                dashboardData
-                  .remainingCredits
-                  ?.job ??
-                  plan?.jobCredits ??
-                  100,
-              ),
-
-            remainingAiCredits:
-              Number(
-                dashboardData
-                  .remainingCredits
-                  ?.ai ??
-                  plan?.aiCredits ??
-                  50,
-              ),
-
-            remainingResumeCredits:
-              Number(
-                dashboardData
-                  .remainingCredits
-                  ?.resume ??
-                  plan?.resumeCredits ??
-                  20,
-              ),
-
-            remainingAtsCredits:
-              Number(
-                dashboardData
-                  .remainingCredits
-                  ?.ats ??
-                  plan?.atsCredits ??
-                  50,
-              ),
-          } as any,
-        );
-
-        if (
-          previousPlan !==
-          dashboardData.currentPlan
-        ) {
-          user.notifications =
-            user.notifications || [];
-
-          user.notifications.unshift(
-            {
-              id: randomUUID(),
-              title:
-                'Subscription Plan Updated',
-              message: `An administrator updated your active plan to ${dashboardData.currentPlan}.`,
-              type: 'INFO',
-              link: '/dashboard',
-              read: false,
-              createdAt: new Date(),
-            } as any,
-          );
-        }
-      } catch (err: any) {
-        this.logger.warn(
-          `Failed to sync subscription record: ${err.message}`,
-        );
-      }
-    } else if (
-      dashboardData.currentPlan ===
-      'Free'
-    ) {
-      try {
-        await this.subscriptionModel.updateMany(
-          {
-            userId: id,
-            status: {
-              $in: [
-                'ACTIVE',
-                'TRIAL',
-              ],
-            },
-          },
-          {
-            $set: {
-              status: 'CANCELLED',
-              cancellationReason:
-                'Set to Free by Admin',
-            },
-          },
-        );
-      } catch (err: any) {
-        this.logger.warn(
-          `Failed to cancel active subscriptions: ${err.message}`,
-        );
-      }
-    }
-
-    await user.save();
-
-    this.logger.log(
-      `Admin pushed dashboard update for user ${id}`,
-    );
-
-    return {
-      success: true,
-      message:
-        'User dashboard and subscription updated successfully',
-      dashboardData:
-        user.dashboardData,
-    };
+    await this.userModel.updateOne({_id:id as any,role:'USER'},{$set:{'dashboardData.recommendedPlan':target,'dashboardData.updatedAt':new Date()}});
+    await this.recordAdminEvent(actorId,id,'PLAN_SELECTION_SAVED',{requested:target,mode:canRestrict?'SERVICE_RESTRICTION':'RECOMMENDATION'});
+    return {message:canRestrict?'Service tier updated within the paid allowance. Payment unchanged.':'Plan recommendation saved. A new verified payment is required to activate a higher plan.',user:await this.findOne(id)};
+  }
+  async updateUserDashboard(id:string,dashboardData:UpdateUserDashboardDto,actorId?:string){
+    const user=await this.userModel.findById(id).select('email role').exec();
+    if(!user)throw new NotFoundException('Candidate not found');this.assertNotProtectedAdmin(user);if(user.role!=='USER')throw new ForbiddenException('Candidate account required.');
+    // Never synthesize receipts, credits, payment or job counts from an admin form.
+    if(Object.keys(dashboardData||{}).some(k=>k!=='adminMessage'))throw new BadRequestException('Plan changes use verified service controls. Application totals and allowances are derived from real records.');
+    const message=String(dashboardData.adminMessage||'').trim().slice(0,1000);
+    await this.recordAdminEvent(actorId,id,'DASHBOARD_MESSAGE_UPDATED');
+    await this.userModel.updateOne({_id:id as any,role:'USER'},{$set:{'dashboardData.adminMessage':message,'dashboardData.updatedAt':new Date()}});
+    return {success:true,message:'Dashboard announcement saved',dashboardData:{adminMessage:message}};
   }
 
   // ──────────────────────────────────────────────────────────────────────────

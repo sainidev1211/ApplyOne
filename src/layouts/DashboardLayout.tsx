@@ -1,10 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Menu, Bell, Sun, Moon, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '@/store/authStore';
 import { ROUTES } from '@/config/appConfig';
 import { useTheme } from '@/design-system/ThemeProvider';
-import { subscriptionsApi, usersApi } from '@/services/api/apiClient';
+import { usersApi,planAssistantApi,type ServiceAccess } from '@/services/api/apiClient';
 import { Container } from '@/components/ui/Container';
 import { Logo } from '@/components/shared/Logo';
 
@@ -13,29 +14,42 @@ export function DashboardLayout() {
   const { isDark, setTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const mainRef=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const container=mainRef.current;
+    if(!container)return;
+    const id=location.hash.slice(1);
+    if(!id){container.scrollTo({top:0});return;}
+    if(!/^[a-z0-9-]+$/i.test(id))return;
+    const scroll=()=>{
+      const target=document.getElementById(id);
+      if(!target||!container.contains(target))return false;
+      target.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+      return true;
+    };
+    if(scroll())return;
+    // Lazy routes and account loading may render the target after navigation.
+    const observer=new MutationObserver(()=>{if(scroll())observer.disconnect();});
+    observer.observe(container,{childList:true,subtree:true});
+    const timer=window.setTimeout(()=>observer.disconnect(),5000);
+    return()=>{observer.disconnect();window.clearTimeout(timer);};
+  },[location.pathname,location.hash]);
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
-  const [hasActiveSubscription, setHasActiveSubscription] = useState(false);
 
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [serviceAccess,setServiceAccess]=useState<ServiceAccess|null>(null);
+  useEffect(()=>{let alive=true;setServiceAccess(null);if(user)planAssistantApi.access(true).then(v=>{if(alive)setServiceAccess(v)}).catch(()=>{});return()=>{alive=false};},[user?.id,location.pathname]);
 
   useEffect(() => {
     async function checkSubAndNotifs() {
       try {
-        const [sub, dash] = await Promise.allSettled([
-          subscriptionsApi.getCurrent(),
-          usersApi.getDashboard(),
-        ]);
-        if (sub.status === 'fulfilled' && sub.value) {
-          const s = sub.value;
-          setHasActiveSubscription(s.status === 'ACTIVE' && new Date(s.expiresAt || 0).getTime() > Date.now());
-        } else {
-          setHasActiveSubscription(false);
-        }
+        const [dash] = await Promise.allSettled([usersApi.getDashboard()]);
         if (dash.status === 'fulfilled' && dash.value && (dash.value as any).notifications) {
           const realNotifs = (dash.value as any).notifications.map((n: any) => ({
             id: n.id || Math.random().toString(),
@@ -51,7 +65,7 @@ export function DashboardLayout() {
               {
                 id: '1',
                 title: 'Welcome to ApplyOne',
-                description: 'Your account is connected. Keep your profile and subscription up to date.',
+                description: 'Your account is connected. Keep your profile and application preferences up to date.',
                 time: 'Recent',
                 unread: false,
               }
@@ -59,7 +73,7 @@ export function DashboardLayout() {
           }
         }
       } catch {
-        setHasActiveSubscription(false);
+        // Notifications are optional and do not block the workspace.
       }
     }
     checkSubAndNotifs();
@@ -100,56 +114,46 @@ export function DashboardLayout() {
       .substring(0, 2);
   };
 
-  const isProfessionalTier = profile?.account_type === 'Student' || !profile?.account_type;
-
   const sidebarLinks = [
-    { label: 'Home Page', href: ROUTES.HOME, icon: '🏠' },
-    ...(profile?.role?.toUpperCase() === 'ADMIN'
-      ? [{ label: 'Admin Panel', href: ROUTES.ADMIN, icon: '👮' }]
-      : []),
-    { label: 'Applications', href: ROUTES.DASHBOARD, icon: '💼' },
-    { 
-      label: 'ATS Score Checker', 
-      href: ROUTES.ATS_CHECKER, 
-      icon: '📊', 
-      badge: isProfessionalTier ? '🔒' : null 
-    },
-    { label: 'AI Resume (Soon)', href: '#', icon: '✨', disabled: true },
-    { label: 'Subscriptions', href: ROUTES.SUBSCRIPTIONS, icon: '💳' },
-    { label: 'Help & Support', href: ROUTES.SUPPORT, icon: '❓' },
-    { label: 'Settings', href: ROUTES.SETTINGS, icon: '⚙️' },
+    { label: 'Home', href: ROUTES.HOME },
+    { label: 'Overview', href: ROUTES.DASHBOARD },
+    { label: 'Manual Apply', href: ROUTES.MANUAL_APPLY },
+    { label: serviceAccess?.paid?'Automation':'Automation (paid)', href: serviceAccess?.paid?ROUTES.AUTOMATION:ROUTES.SUBSCRIPTIONS },
+    ...(!serviceAccess?.paid?[{label:'Agent history',href:ROUTES.AUTOMATION}]:[]),
+    { label: 'Résumé evaluator', href: ROUTES.ATS_CHECKER },
+    { label: 'Plans & billing', href: ROUTES.SUBSCRIPTIONS },
+    { label: 'Help & support', href: ROUTES.SUPPORT },
+    { label: 'Settings', href: ROUTES.SETTINGS },
   ];
 
   return (
     <div className="flex h-screen bg-bg-light dark:bg-bg-dark overflow-hidden transition-colors duration-300">
       {/* Sidebar for Desktop */}
-      <aside className="hidden md:flex md:flex-col md:w-64 border-r border-border-light dark:border-border-dark bg-white dark:bg-card-dark transition-colors duration-300">
+      <aside className="hidden md:flex md:flex-col md:w-56 shrink-0 border-r border-border-light dark:border-border-dark bg-white dark:bg-card-dark transition-colors duration-300">
         <div className="h-16 flex items-center px-6 border-b border-border-light dark:border-border-dark">
           <Link to={ROUTES.HOME}>
             <Logo textClass="text-lg" />
           </Link>
         </div>
 
+        <div className="mx-3 my-2 rounded-lg border p-3 text-xs"><p className="font-bold">{serviceAccess?.plan||'Checking plan…'}{serviceAccess?.paid&&serviceAccess.billingPeriod==='DAY'?' · day pass':''}</p><p className="mt-1 text-text-secondary-light dark:text-text-secondary-dark">{serviceAccess?.limits?`${serviceAccess.limits.matches} matches / ${serviceAccess.limits.matchPeriod} · ${serviceAccess.limits.attempts} attempts / ${serviceAccess.limits.attemptPeriod}`:'Manual apply and résumé guidance remain free.'}</p><Link to={ROUTES.SUBSCRIPTIONS} className="text-primary font-semibold underline mt-1 block">{serviceAccess?.paid?'Manage plan':'Explore paid automation'}</Link></div>
         <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto text-left">
           {sidebarLinks.map((link) => (
             <Link
               key={link.label}
-              to={link.disabled ? '#' : link.href}
+              aria-current={location.pathname===link.href?"page":undefined}
+              to={link.href}
               className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                link.disabled
-                  ? 'opacity-50 cursor-not-allowed text-slate-400'
-                  : location.pathname === link.href
+                (location.pathname === link.href || (link.href !== ROUTES.DASHBOARD && link.href !== ROUTES.HOME && location.pathname.startsWith(link.href + "/")))
                   ? 'bg-blue-50 dark:bg-blue-950/30 text-primary dark:text-blue-400'
                   : 'text-text-secondary-light dark:text-text-secondary-dark hover:bg-bg-alt-light dark:hover:bg-bg-alt-dark hover:text-text-primary-light dark:hover:text-text-primary-dark'
               }`}
             >
               <div className="flex items-center space-x-3">
-                <span>{link.icon}</span>
+
                 <span>{link.label}</span>
               </div>
-              {link.badge && (
-                <span className="text-xs" title="Upgrade to unlock">{link.badge}</span>
-              )}
+
             </Link>
           ))}
         </nav>
@@ -179,16 +183,16 @@ export function DashboardLayout() {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Top Header */}
-        <header className="h-16 border-b border-border-light dark:border-border-dark bg-white dark:bg-card-dark flex items-center justify-between px-6 transition-colors duration-300">
+        <header className="h-16 border-b border-border-light dark:border-border-dark bg-white dark:bg-card-dark flex items-center justify-between px-3 sm:px-5 transition-colors duration-300">
           <div className="flex items-center space-x-3 md:hidden">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
               className="p-1 rounded-lg border border-border-light dark:border-border-dark text-text-primary-light dark:text-text-primary-dark cursor-pointer"
               aria-label="Toggle navigation drawer"
             >
-              📊
+              <Menu size={20} aria-hidden="true"/>
             </button>
             <span className="font-bold text-lg text-text-primary-light dark:text-text-primary-dark">ApplyOne</span>
           </div>
@@ -200,23 +204,11 @@ export function DashboardLayout() {
           <div className="flex items-center space-x-3">
             {/* Theme Toggle */}
             <button
-              onClick={() => {
-                if (hasActiveSubscription) {
-                  setTheme(isDark ? 'light' : 'dark');
-                }
-              }}
-              className={`p-2 rounded-lg border border-border-light dark:border-border-dark transition-colors relative ${
-                hasActiveSubscription 
-                  ? 'text-text-secondary-light dark:text-text-secondary-dark cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800' 
-                  : 'text-slate-300 dark:text-slate-600 cursor-not-allowed opacity-50'
-              }`}
-              aria-label={hasActiveSubscription ? "Toggle color theme" : "Upgrade to use dark mode"}
-              title={hasActiveSubscription ? "" : "Theme switcher requires an active subscription"}
+              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              className="p-2 rounded-lg border border-border-light dark:border-border-dark transition-colors text-text-secondary-light dark:text-text-secondary-dark hover:bg-slate-50 dark:hover:bg-slate-800"
+              aria-label="Toggle color theme"
             >
-              {isDark ? '☀️' : '🌙'}
-              {!hasActiveSubscription && (
-                <span className="absolute -top-1 -right-1 text-[10px]">🔒</span>
-              )}
+              {isDark ? <Sun size={18} aria-hidden='true'/> : <Moon size={18} aria-hidden='true'/>}
             </button>
 
             {/* Notification Menu */}
@@ -226,7 +218,7 @@ export function DashboardLayout() {
                 className="p-2 rounded-lg border border-border-light dark:border-border-dark text-text-secondary-light dark:text-text-secondary-dark cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors relative"
                 aria-label="Toggle notifications menu"
               >
-                🔔
+                <Bell size={18} aria-hidden="true"/>
                 {unreadCount > 0 && (
                   <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-card-dark animate-pulse" />
                 )}
@@ -239,7 +231,7 @@ export function DashboardLayout() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute right-0 mt-2 w-80 bg-white dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl shadow-xl z-50 overflow-hidden"
+                    className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] bg-white dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl shadow-xl z-50 overflow-hidden"
                   >
                     <div className="p-4 border-b border-border-light dark:border-border-dark flex items-center justify-between">
                       <span className="font-bold text-sm text-text-primary-light dark:text-text-primary-dark">Notifications</span>
@@ -317,7 +309,7 @@ export function DashboardLayout() {
                       onClick={() => setDropdownOpen(false)}
                       className="block w-full px-4 py-2 text-left text-sm text-text-primary-light dark:text-text-primary-dark hover:bg-bg-alt-light dark:hover:bg-bg-alt-dark"
                     >
-                      Subscriptions
+                      Billing history
                     </Link>
                     <button
                       onClick={handleLogout}
@@ -333,8 +325,8 @@ export function DashboardLayout() {
         </header>
 
         {/* Dashboard Pages Scroll view */}
-        <main className="flex-1 overflow-y-auto bg-bg-alt-light dark:bg-bg-alt-dark p-6 transition-colors duration-300">
-          <Container clean>
+        <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto bg-bg-alt-light dark:bg-bg-alt-dark p-3 sm:p-5 lg:p-6 transition-colors duration-300">
+          <Container clean className="!px-0 max-w-[1440px]">
             <Outlet />
           </Container>
         </main>
@@ -344,33 +336,30 @@ export function DashboardLayout() {
       {sidebarOpen && (
         <div className="md:hidden fixed inset-0 z-50 flex">
           <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
-          
-          <aside className="relative flex flex-col w-64 bg-white dark:bg-card-dark h-full border-r border-border-light dark:border-border-dark p-4 space-y-6">
+
+          <aside className="relative flex flex-col w-[min(16rem,85vw)] bg-white dark:bg-card-dark h-full border-r border-border-light dark:border-border-dark p-4 space-y-6">
             <div className="flex items-center justify-between">
               <span className="font-bold text-lg text-text-primary-light dark:text-text-primary-dark">ApplyOne Menu</span>
-              <button className="text-lg cursor-pointer" onClick={() => setSidebarOpen(false)}>✕</button>
+              <button className="text-lg cursor-pointer" onClick={() => setSidebarOpen(false)} aria-label="Close navigation"><X size={20}/></button>
             </div>
-            <nav className="flex-1 space-y-2 text-left">
+            <nav className="flex-1 space-y-2 text-left overflow-y-auto">
               {sidebarLinks.map((link) => (
                 <Link
                   key={link.label}
-                  to={link.disabled ? '#' : link.href}
+              aria-current={location.pathname===link.href?"page":undefined}
+                  to={link.href}
                   onClick={() => setSidebarOpen(false)}
                   className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                    link.disabled
-                      ? 'opacity-50 cursor-not-allowed'
-                      : location.pathname === link.href
+                    (location.pathname === link.href || (link.href !== ROUTES.DASHBOARD && link.href !== ROUTES.HOME && location.pathname.startsWith(link.href + "/")))
                       ? 'bg-blue-50 dark:bg-blue-950/30 text-primary dark:text-blue-400'
                       : 'text-text-secondary-light dark:text-text-secondary-dark hover:bg-bg-alt-light dark:hover:bg-bg-alt-dark'
                   }`}
                 >
                   <div className="flex items-center space-x-3">
-                    <span>{link.icon}</span>
+
                     <span>{link.label}</span>
                   </div>
-                  {link.badge && (
-                    <span className="text-xs" title="Upgrade to unlock">{link.badge}</span>
-                  )}
+
                 </Link>
               ))}
             </nav>

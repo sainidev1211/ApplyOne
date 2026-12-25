@@ -1,0 +1,58 @@
+import { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import ManualApplicationForm, { safeEmployerLink } from "./ManualApplicationForm";
+import { ROUTES } from "@/config/appConfig";
+import { applicationHistoryCsv } from "@/utils/applicationExport";
+import { agentApi, type AgentActivityRow, type AgentActivitySummary, type ManualApplicationStatus } from "@/services/api/apiClient";
+const empty: AgentActivitySummary = {rows:[],verified:0,reported:0,uncertain:0,pending:0,cancelled:0,attempted:0,manual:0};
+const statusLabel:Record<string,string>={VERIFIED_SUBMITTED:"Verified submitted",USER_REPORTED:"Reported · unverified",SUBMITTING:"Attempt in progress",UNCERTAIN:"Uncertain · do not resend",QUEUED:"Queued",READY_FOR_REVIEW:"Ready for review",NEEDS_ATTENTION:"Needs attention",HANDOFF_REQUIRED:"Personal handoff",CANCELLED:"Cancelled"};
+const followupLabels:Record<ManualApplicationStatus,string>={SUBMITTED:"Submitted",INTERVIEW:"Interview",OFFER:"Offer",REJECTED:"Rejected",WITHDRAWN:"Withdrawn"};
+const fmt=(value?:string|null)=>value?new Date(value).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}):"—";
+const color=(state:string)=>state==="VERIFIED_SUBMITTED"?"bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300": ["UNCERTAIN","SUBMITTING","NEEDS_ATTENTION"].includes(state)?"bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300":"bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+function statusDate(r:AgentActivityRow){
+ if(r.method==="MANUAL"&&r.appliedAt)return ["Applied (reported)",r.appliedAt];
+ if(r.submittedAt)return ["Submitted",r.submittedAt];
+ if(r.reportedAt)return ["Reported",r.reportedAt];
+ if(r.attemptedAt)return ["Attempted",r.attemptedAt];
+ return ["Prepared",r.createdAt];
+}
+function FollowupEditor({row,onSaved,onCancel}:{row:AgentActivityRow;onSaved:()=>void|Promise<void>;onCancel:()=>void}) {
+ const [status,setStatus]=useState<ManualApplicationStatus>(row.manualStatus||"SUBMITTED"),[notes,setNotes]=useState(row.notes||"");
+ const [busy,setBusy]=useState(false),[error,setError]=useState("");
+ return <form className="space-y-2 mt-2 rounded-md border border-border-light dark:border-border-dark p-3" onSubmit={async e=>{
+   e.preventDefault();if(busy)return;setBusy(true);setError("");
+   try{await agentApi.manualUpdate(row.key,{status,notes:notes.trim(),confirmed:true});await onSaved();}
+   catch(err){setError(err instanceof Error?err.message:"Unable to update application.");}finally{setBusy(false);}
+ }}>
+  <label className="block text-xs">Reported status<select className="block w-full bg-transparent border rounded-md p-2 mt-1" value={status} onChange={e=>setStatus(e.target.value as ManualApplicationStatus)}>{Object.entries(followupLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+  <label className="block text-xs">Notes<textarea className="block w-full bg-transparent border rounded-md p-2 mt-1" maxLength={500} rows={3} value={notes} onChange={e=>setNotes(e.target.value)}/></label>
+  <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">Changes are self-reported; they do not contact the employer or verify a submission.</p>
+  {error&&<p role="alert" className="text-red-600">{error}</p>}
+  <div className="flex gap-2 flex-wrap"><Button size="sm" type="submit" loading={busy}>Save reported update</Button><Button variant="outline" size="sm" disabled={busy} onClick={onCancel}>Cancel</Button></div>
+ </form>;
+}
+const input="w-full block border border-border-light dark:border-border-dark rounded-md px-2 py-1.5 bg-bg-light dark:bg-bg-dark text-sm";
+export default function VerifiedActivity({summary,onRefresh,scope='all'}:{summary?:AgentActivitySummary;onRefresh:()=>void|Promise<void>;scope?:'all'|'manual'}){
+ const all=summary||empty;
+ const data=useMemo(()=>scope==='manual'?{...empty,rows:all.rows.filter(r=>r.method==='MANUAL'),manual:all.rows.filter(r=>r.method==='MANUAL').length,reported:all.rows.filter(r=>r.method==='MANUAL'&&r.state==='USER_REPORTED').length}:all,[scope,all]);
+ const [search,setSearch]=useState(""),[filter,setFilter]=useState("ALL"),[sort,setSort]=useState("RECENT");
+ const [method,setMethod]=useState(scope==='manual'?'MANUAL':'ALL'),[reportForm,setReportForm]=useState(false),[editKey,setEditKey]=useState<string|null>(null);
+ const rows=useMemo(()=>data.rows.filter(r=>(filter==="ALL"||r.state===filter||(r.method==="MANUAL"&&r.manualStatus===filter))&&(method==="ALL"||(r.method||"AGENT")===method)&&`${r.company} ${r.title} ${r.location}`.toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>sort==="COMPANY"?a.company.localeCompare(b.company):new Date(b.updatedAt).getTime()-new Date(a.updatedAt).getTime()),[data,filter,search,sort,method]);
+ const download=()=>{const url=URL.createObjectURL(new Blob(["\uFEFF",applicationHistoryCsv(rows)],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="ApplyOne-application-history.csv";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ const metrics=scope==='manual'?[["Manual applications",data.manual,"Personal records only"],["Self-reported submissions",data.reported,"Not independently verified"]]:[["Verified submissions",data.verified,"Only explicit employer API receipts"],["Awaiting review / action",data.pending,"Not yet submitted"],["Self-reported",data.reported,"Not independently verified"],["Manual applications",data.manual??data.rows.filter(r=>r.method==="MANUAL").length,"Included in self-reported total"],["Uncertain attempts",data.uncertain,"Never resend automatically"]];
+ return <section className="space-y-4" aria-labelledby="verified-activity-title">
+ <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3"><div><div className="text-xs uppercase tracking-wider text-primary font-semibold">Application tracking</div><h2 id="verified-activity-title" className="text-xl font-bold">{scope==='manual'?'Manual application history':'Your application activity'}</h2><p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">{scope==='manual'?'Record and update submissions you completed yourself. These entries are never counted as verified agent submissions.':'Track your manually submitted applications and agent activity in one place. Self-reported status never becomes an employer-verified receipt.'}</p></div><div className="flex flex-wrap gap-2 items-center"><Button size="sm" onClick={()=>setReportForm(v=>!v)}>{reportForm?"Close form":"Record manual application"}</Button><Link className="text-sm font-semibold text-primary underline" to="/dashboard/manual#manual-jobs">Browse jobs ↗</Link><Link className="text-sm font-semibold text-primary underline" to={ROUTES.AUTOMATION}>Manage agent →</Link></div></div>
+ {reportForm&&<ManualApplicationForm onCancel={()=>setReportForm(false)} onSaved={async()=>{setReportForm(false);await onRefresh();}}/>}
+ <div className="grid grid-cols-2 xl:grid-cols-5 gap-3">{metrics.map(([title,num,desc])=><Card className="p-4" key={title}><p className="text-xs font-semibold">{title}</p><p className="text-3xl font-extrabold mt-1">{num}</p><p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mt-1">{desc}</p></Card>)}</div>
+ <Card className="p-4 sm:p-5 space-y-4"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold">Application history</h3><Button size="sm" variant="outline" className="mt-2" disabled={!rows.length} onClick={download}>Download filtered CSV</Button><p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">Private notes and receipts are excluded.</p><p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">{scope==='manual'?data.rows.length+' distinct manual records':data.attempted+' API attempts · '+data.cancelled+' cancelled · '+data.rows.length+' distinct records'}</p></div><div className="grid sm:grid-cols-4 gap-2">
+ <label className="text-xs">Search<input aria-label="Search application history" className={input} placeholder="Company or role" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+ <label className="text-xs">Status<select className={input} value={filter} onChange={e=>setFilter(e.target.value)}><option value="ALL">All statuses</option>{scope!=='manual'&&Object.entries(statusLabel).map(([key,value])=><option key={key} value={key}>{value}</option>)}{Object.entries(followupLabels).map(([key,value])=><option key={key} value={key}>{scope==='manual'?value:'Manual · '+value}</option>)}</select></label>
+ {scope!=='manual'&&<label className="text-xs">Method<select className={input} value={method} onChange={e=>setMethod(e.target.value)}><option value="ALL">All methods</option><option value="MANUAL">Manual</option><option value="AGENT">Agent</option></select></label>}
+ <label className="text-xs">Sort by<select className={input} value={sort} onChange={e=>setSort(e.target.value)}><option value="RECENT">Recent activity</option><option value="COMPANY">Company A–Z</option></select></label></div></div>
+ {rows.length===0?<p className="text-sm text-center py-8">{data.rows.length?'No matching applications.':scope==='manual'?'No self-reported manual applications yet. Browse jobs or record an application you submitted.':'No applications recorded yet.'}</p>:<div className="divide-y divide-border-light dark:divide-border-dark">{rows.map(r=>{const [dateTitle,date]=statusDate(r);return <article key={r.key} className="grid grid-cols-1 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 py-3"><div className="min-w-0"><h4 className="font-semibold break-words">{r.title}</h4><p className="text-sm text-text-secondary-light dark:text-text-secondary-dark break-words">{r.company} · {r.location||"Location not listed"}</p><p className="text-xs break-words">Method: {r.method==="MANUAL"?"Manual / self-reported":"Agent"} · Source: {r.sourceName}</p></div><div><span className={`text-xs inline-block rounded-full px-2.5 py-1 font-semibold ${color(r.state)}`}>{r.method==="MANUAL"?`${followupLabels[r.manualStatus||"SUBMITTED"]} · unverified`:statusLabel[r.state]||r.state}</span><div className="text-xs mt-1">{dateTitle}: {fmt(date)}</div><div className="text-xs text-text-secondary-light dark:text-text-secondary-dark">Updated: {fmt(r.updatedAt)}</div></div><div className="text-xs break-words space-y-1"><p>{r.reason}</p>{r.receipt&&r.state==="VERIFIED_SUBMITTED"&&<p className="font-semibold">Employer receipt: {r.receipt}</p>}
+ {r.method==="MANUAL"&&<>{r.notes&&<p className="whitespace-pre-wrap">Notes: {r.notes}</p>}{r.reportedReceipt&&<p>Self-reported reference: {r.reportedReceipt}</p>}{r.nextAction&&<p className="font-semibold">Next action: {r.nextAction}</p>}{r.history?.length?<details><summary className="cursor-pointer underline">Reported timeline</summary><ol className="mt-1 space-y-1">{r.history.map((h,i)=><li key={i}>{followupLabels[h.status]||h.status} · {fmt(h.at)}</li>)}</ol></details>:null}{editKey===r.key?<FollowupEditor key={r.key} row={r} onCancel={()=>setEditKey(null)} onSaved={async()=>{setEditKey(null);await onRefresh();}}/>:<Button size="sm" variant="outline" onClick={()=>setEditKey(r.key)}>Update status</Button>}</>}
+ {safeEmployerLink(r.applicationUrl)&&<a href={safeEmployerLink(r.applicationUrl)!} target="_blank" rel="noopener noreferrer" className="text-primary font-semibold underline">Employer listing ↗</a>}</div></article>;})}</div>}
+ </Card></section>;
+}

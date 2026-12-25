@@ -124,3 +124,14 @@ body.dark {
 .dark .grid-bg {
   background-image: radial-gradient(rgba(124, 58, 237, 0.1) 1px, transparent 1px);
 }
+
+/* Calm, text-first workspace: no ornamental movement, predictable wrapping. */
+:root { font-synthesis: none; }
+h1, h2, h3, h4 { text-wrap: balance; letter-spacing: -0.025em; }
+p, li, label { overflow-wrap: break-word; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+main > div { min-width: 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

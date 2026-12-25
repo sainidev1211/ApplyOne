@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuthStore } from '@/store/authStore';
+import AgentSources from './AgentSources';
+import PrivateArchives from './PrivateArchives';
+import { agentApi, authApi } from '@/services/api/apiClient';
 import { adminClient, AdminUser, AdminDashboardMetrics, AdminApplication } from '@/services/api/adminClient';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -50,6 +53,9 @@ export default function AdminPortal() {
   // Loading and metrics state
   const [loading, setLoading] = useState(false);
   const [metrics, setMetrics] = useState<AdminDashboardMetrics | null>(null);
+  const [adminPassword,setAdminPassword]=useState({current:'',next:'',confirm:''});
+  const [passwordBusy,setPasswordBusy]=useState(false);
+  const [agentOverview, setAgentOverview] = useState<{enabled:number;states:Record<string,number>}|null>(null);
 
   // Users listing state
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -122,6 +128,7 @@ export default function AdminPortal() {
     try {
       const data = await adminClient.getMetrics();
       setMetrics(data);
+      agentApi.overview().then(setAgentOverview).catch(()=>setAgentOverview(null));
     } catch (err: any) {
       console.error('Failed to load admin metrics:', err);
     }
@@ -521,6 +528,10 @@ export default function AdminPortal() {
               </Button>
             </div>
 
+            <Card className="bg-slate-900/80 border-slate-800"><CardContent className="p-5 space-y-3"><h2 className="text-lg font-bold text-white">Application Agent operations</h2>{agentOverview?<div className="grid grid-cols-2 sm:grid-cols-4 gap-3"><div><p className="text-xs text-slate-400">Enabled agents</p><p className="text-xl font-bold text-white">{agentOverview.enabled}</p></div>{Object.entries(agentOverview.states).map(([state,count])=><div key={state}><p className="text-xs text-slate-400">{state.replaceAll('_',' ')}</p><p className="text-xl font-bold text-white">{count}</p></div>)}</div>:<p className="text-sm text-slate-400">Agent metrics unavailable; refresh to retry.</p>}<p className="text-xs text-slate-400">Prepared and user-reported applications are not independently verified employer submissions.</p></CardContent></Card>
+            <AgentSources />
+            <PrivateArchives />
+            <Card className="bg-slate-900/80 border-slate-800"><CardContent className="p-5 space-y-3"><h3 className="font-bold text-white">Administrator security</h3><p className="text-sm text-slate-400">Change your own password using the current password. This revokes previous sessions; configured credentials are never changed automatically.</p><form className="grid sm:grid-cols-4 gap-3" onSubmit={async e=>{e.preventDefault();if(adminPassword.next!==adminPassword.confirm){toast.error('Passwords do not match');return;}setPasswordBusy(true);try{await authApi.changePassword(adminPassword.current,adminPassword.next);setAdminPassword({current:'',next:'',confirm:''});toast.success('Password changed. Sign in again.');await signOut();}catch(err){toast.error('Password change failed',(err as Error).message);}finally{setPasswordBusy(false);}}}><Input label="Current password" type="password" autoComplete="current-password" value={adminPassword.current} required onChange={e=>setAdminPassword(p=>({...p,current:e.target.value}))}/><Input label="New password" type="password" autoComplete="new-password" value={adminPassword.next} required onChange={e=>setAdminPassword(p=>({...p,next:e.target.value}))}/><Input label="Confirm password" type="password" autoComplete="new-password" value={adminPassword.confirm} required onChange={e=>setAdminPassword(p=>({...p,confirm:e.target.value}))}/><Button type="submit" disabled={passwordBusy} className="self-end">Change password</Button></form></CardContent></Card>
             {/* Metric Cards Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <Card className="bg-slate-900/80 border-slate-800">
@@ -824,15 +835,14 @@ export default function AdminPortal() {
                           </td>
                           <td className="p-3.5">
                             {u.resumePath || u.resumeFileName || (u.resumesCount ?? 0) > 0 ? (
-                              <a
-                                href={adminClient.getResumeDownloadUrl(u.resumePath, u.id)}
-                                target="_blank"
-                                rel="noreferrer"
+                              <button
+                                type="button"
+                                onClick={() => adminClient.downloadResume(u.id, u.resumeFileName || undefined).catch(e=>toast.error('Download failed',e.message))}
                                 className="inline-flex items-center gap-1.5 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-800/80 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors"
                               >
                                 <Download className="w-3.5 h-3.5" />
                                 <span>{u.resumeFileName || 'Download'}</span>
-                              </a>
+                              </button>
                             ) : (
                               <span className="text-slate-500 text-[11px]">No resume</span>
                             )}
@@ -966,14 +976,13 @@ export default function AdminPortal() {
                       </div>
 
                       {(selectedUser.resumePath || selectedUser.resumeFileName || (selectedUser.resumes?.length ?? 0) > 0) && (
-                        <a
-                          href={adminClient.getResumeDownloadUrl(selectedUser.resumePath, selectedUser.id)}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => adminClient.downloadResume(selectedUser.id, selectedUser.resumeFileName || undefined).catch(e=>toast.error('Download failed',e.message))}
                           className="inline-flex items-center gap-1.5 bg-cyan-950 hover:bg-cyan-900 border border-cyan-800 text-cyan-300 text-xs px-3 py-1.5 rounded-lg font-medium"
                         >
                           <Download className="w-4 h-4" /> Download Resume ({selectedUser.resumeFileName || 'Candidate Resume'})
-                        </a>
+                        </button>
                       )}
                     </div>
                   </CardHeader>

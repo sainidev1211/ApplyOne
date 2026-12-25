@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema, LoginInput } from '@/utils/validation';
 import { useAuthStore } from '@/store/authStore';
+import {previewTiers} from '@/config/pricing';
 import { ROUTES } from '@/config/appConfig';
 import { toast } from '@/store/toastStore';
 import { Input } from '@/components/ui/Input';
@@ -15,6 +16,7 @@ export default function Login() {
   const { signIn, loading } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
+  const chosenPlan=previewTiers.find(p=>p.id===new URLSearchParams(location.search).get('plan'));const dayPass=new URLSearchParams(location.search).get('period')==='day';
   const { register, handleSubmit, formState: { errors } } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
   });
@@ -26,7 +28,7 @@ export default function Login() {
       if (result.needsProfileCompletion) {
         navigate(ROUTES.COMPLETE_PROFILE || '/complete-profile', { replace: true });
       } else {
-        navigate((location.state as any)?.from?.pathname || ROUTES.DASHBOARD, { replace: true });
+        navigate(chosenPlan?ROUTES.SUBSCRIPTIONS+'?plan='+chosenPlan.id+(dayPass?'&period=day':''):(location.state as any)?.from?.pathname || ROUTES.DASHBOARD, { replace: true });
       }
     } else {
       toast.error(result.error || 'Invalid email or password.', 'Sign in failed');
@@ -48,7 +50,7 @@ export default function Login() {
             label="Email Address"
             type="email"
             autoComplete="email"
-            placeholder="john@example.com"
+            placeholder="gamil@example.com"
             error={errors.email?.message}
             {...register('email')}
           />
@@ -88,7 +90,7 @@ export default function Login() {
         {/* Sign up Link */}
         <div className="text-center text-sm text-text-secondary-light dark:text-text-secondary-dark pt-2">
           Don't have an account?{' '}
-          <Link to={ROUTES.SIGNUP} className="font-semibold text-primary hover:underline">
+          <Link to={ROUTES.SIGNUP+(chosenPlan?'?plan='+chosenPlan.id+(dayPass?'&period=day':''):'')} className="font-semibold text-primary hover:underline">
             Create an account
           </Link>
         </div>

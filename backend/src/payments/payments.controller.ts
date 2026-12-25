@@ -22,6 +22,10 @@ import { UserRole } from '@prisma/client';
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
+  @Get('checkout-config')
+  @UseGuards(JwtAuthGuard)
+  checkoutConfig() { return this.paymentsService.getCheckoutConfig(); }
+
   @Post('create-session')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

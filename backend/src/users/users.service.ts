@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { PrismaService } from '../database/prisma.service.js';
@@ -7,6 +7,9 @@ import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { UpdatePreferencesDto } from './dto/update-preferences.dto.js';
 import { PaginationQueryDto } from './dto/pagination-query.dto.js';
 import { ActivityLoggerService } from '../common/services/activity-logger.service.js';
+import { entitlement } from '../agent/entitlement.js';
+import { summarizeAgentTasks } from '../agent/dashboard-activity.js';
+import {loadArchivedTasks,merge} from '../agent/task-archive.js';
 import { User, UserDocument } from './schemas/user.schema.js';
 
 @Injectable()
@@ -16,6 +19,12 @@ export class UsersService {
     private readonly activityLogger: ActivityLoggerService,
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
   ) {}
+
+  private async markSheetDirty() {
+    if(process.env.OPERATIONAL_SHEETS_ENABLED!=='true')return;
+    // Mongo is authoritative; if marking fails the periodic full reconciliation repairs.
+    await this.userModel.db.collection<{_id:string;nextAt:Date;generation:number}>('operational_sheets_outbox').updateOne({_id:'authoritative-operational-projection'},{$set:{nextAt:new Date()},$inc:{generation:1}},{upsert:true}).catch(()=>undefined);
+  }
 
   async getMe(userId: string) {
     const user = await this.userModel.findById(userId).exec();
@@ -50,6 +59,7 @@ export class UsersService {
     if (data.email) user.email = data.email;
     if (data.fullName) user.fullName = data.fullName;
     await user.save();
+    await this.markSheetDirty();
 
     await this.activityLogger.log(
       userId,
@@ -72,6 +82,8 @@ export class UsersService {
     }
 
     const userObj = user.toObject();
+    delete userObj.passwordHash; delete userObj.resetPasswordTokenHash; delete userObj.resetPasswordExpiresAt; delete (userObj as any).googleId; delete (userObj as any).authVersion; delete (userObj as any).adminNotes;
+    userObj.resumes = (userObj.resumes || []).map((resume: any) => { const {fileData, extractedText, ...metadata}=resume; return metadata; });
     (userObj as any).id = user._id.toString();
 
     const {
@@ -96,8 +108,13 @@ export class UsersService {
       throw new NotFoundException('User profile not found');
     }
 
-    Object.assign(user, data);
+    const patch = Object.fromEntries(Object.entries(data).filter(([,value])=>value!==undefined));
+    if (Object.hasOwn(patch,"fullName")&&(typeof patch.fullName!=="string"||!patch.fullName.trim()))throw new BadRequestException("Full name cannot be blank.");
+    if (Object.hasOwn(patch,"accountType")&&!["STUDENT","FRESHER","PROFESSIONAL"].includes(String(patch.accountType)))throw new BadRequestException("Valid account type required.");
+    Object.assign(user, patch);
+    if (Array.isArray(data.skills)) user.skills = [...new Set(data.skills.map(x=>x.trim()).filter(Boolean))];
     await user.save();
+    await this.markSheetDirty();
 
     await this.activityLogger.log(
       userId,
@@ -107,6 +124,8 @@ export class UsersService {
     );
 
     const userObj = user.toObject();
+    delete userObj.passwordHash; delete userObj.resetPasswordTokenHash; delete userObj.resetPasswordExpiresAt; delete (userObj as any).googleId; delete (userObj as any).authVersion; delete (userObj as any).adminNotes;
+    userObj.resumes = (userObj.resumes || []).map((resume: any) => { const {fileData, extractedText, ...metadata}=resume; return metadata; });
     (userObj as any).id = user._id.toString();
     const completionData = this.calculateProfileCompletion(userObj);
 
@@ -121,6 +140,7 @@ export class UsersService {
     if (user) {
       user.isActive = false;
       await user.save();
+    await this.markSheetDirty();
     }
 
     await this.activityLogger.log(
@@ -134,8 +154,13 @@ export class UsersService {
   }
 
   async getDashboard(userId: string) {
-    const user = await this.getMe(userId);
-    const mUser = await this.userModel.findById(userId).exec();
+    const [mUser, agentRecord, access] = await Promise.all([
+      this.userModel.findById(userId).select('-passwordHash -resetPasswordTokenHash -resetPasswordExpiresAt -resumes.fileData -resumes.extractedText').exec(),
+      this.userModel.db.collection('application_agent_accounts').findOne({userId},{projection:{tasks:1}}).catch(()=>null),
+      entitlement(this.userModel.db,userId),
+    ]);
+    if (!mUser) throw new NotFoundException('User not found');
+    const user = {id:String(mUser._id),email:mUser.email,fullName:mUser.fullName,phone:mUser.phone,accountType:mUser.accountType,role:mUser.role,hasExperience:mUser.hasExperience};
     const defaultResume = (mUser?.resumes || []).find((r: any) => r.isDefault) || mUser?.resumes?.[0];
     const resumeStatus = defaultResume || mUser?.resumeFileName ? 'Active' : 'Missing';
     const activeResume = defaultResume
@@ -173,47 +198,40 @@ export class UsersService {
     const dbData = (mUser as any)?.dashboardData || {};
     const notifications = (mUser as any)?.notifications || [];
 
-    // Application records and admin dashboard metrics intentionally have separate
-    // responsibilities.  Never derive or overwrite the admin-entered values from
-    // application rows: existing customer records may contain manually curated data.
-    const applications: any[] = dbData.applications || [];
-    const storedMetrics = dbData.dashboardMetrics || dbData.metrics || {};
-    // Root-level fields are supported for legacy MongoDB documents without
-    // changing them. New admin writes are stored under dashboardMetrics.
-    const metric = (key: string, legacyKey: string) =>
-      storedMetrics[key] ?? dbData[legacyKey] ?? '0';
-    const dashboardMetrics = {
-      applications: metric('applications', 'applicationsCount'),
-      responses: metric('responses', 'responsesCount'),
-      interviews: metric('interviews', 'interviewCount'),
-      offers: metric('offers', 'offerCount'),
-      rejected: metric('rejected', 'rejectedCount'),
-      shortlisted: metric('shortlisted', 'shortlistedCount'),
-    };
+    // A single account's submitted/manual records are the source of truth.
+    // Historical admin-entered counters are preserved in storage but never displayed
+    // as real submissions. Legacy manually recorded applications stay distinguishable.
+    const applications:any[]=Array.isArray(dbData.applications)?dbData.applications:[];
+    const agentActivity=summarizeAgentTasks(merge(agentRecord?.tasks||[],await loadArchivedTasks(this.userModel.db,userId)));
+    const outcomes=new Map<string,string>();
+    const key=(company:unknown,title:unknown)=>String(company||'').trim().toLowerCase()+'|'+String(title||'').trim().toLowerCase();
+    for(const app of applications)if(app.company&&app.jobTitle&&['Applied','Under Review','Shortlisted','Interview Scheduled','Interviewing','Offer','Accepted','Rejected','Withdrawn'].includes(app.status))outcomes.set(key(app.company,app.jobTitle),app.status);
+    for(const row of agentActivity.rows)if(row.state==='VERIFIED_SUBMITTED'||row.state==='USER_REPORTED'){
+      const status=row.state==='VERIFIED_SUBMITTED'?'Applied':({SUBMITTED:'Applied',INTERVIEW:'Interview Scheduled',OFFER:'Offer',REJECTED:'Rejected',WITHDRAWN:'Withdrawn'} as Record<string,string>)[row.manualStatus||'SUBMITTED']||'Applied';
+      const k=key(row.company,row.title);if(!outcomes.has(k)||status!=='Applied')outcomes.set(k,status);
+    }
+    const statuses=[...outcomes.values()], count=(values:string[])=>statuses.filter(s=>values.includes(s)).length;
+    const dashboardMetrics={applications:statuses.length,responses:count(['Under Review','Shortlisted','Interview Scheduled','Interviewing','Offer','Accepted','Rejected']),interviews:count(['Interview Scheduled','Interviewing']),offers:count(['Offer','Accepted']),rejected:count(['Rejected']),shortlisted:count(['Shortlisted'])};
 
     return {
       userInfo: user,
-      currentPlan: dbData.currentPlan || 'Free',
-      remainingCredits: dbData.remainingCredits || {
-        job: 10,
-        ai: 5,
-        resume: 3,
-        ats: 5,
-      },
+      currentPlan:access.allowed&&access.planSlug?access.planSlug[0].toUpperCase()+access.planSlug.slice(1):'Free',
+      entitlement:access,recommendedPlan:dbData.recommendedPlan||null,
+      remainingCredits:{job:0,ai:0,resume:0,ats:0},
       resumeStatus,
       activeResume,
       dashboardMetrics,
-      // Compatibility aliases for existing clients. These are persisted admin
-      // values, not calculated application counts.
+      // Compatibility aliases derive from actual application records.
       applicationsCount: dashboardMetrics.applications,
       responsesCount: dashboardMetrics.responses,
       interviewCount: dashboardMetrics.interviews,
       offerCount: dashboardMetrics.offers,
       rejectedCount: dashboardMetrics.rejected,
       shortlistedCount: dashboardMetrics.shortlisted,
-      jobsInProgress: dbData.jobsInProgress ?? 0,
+      jobsInProgress: agentActivity.pending,
       adminMessage: dbData.adminMessage || '',
-      applications, // full array for dashboard table
+      applications, // legacy admin-managed array for dashboard table
+      agentActivity,
       recentActivity: dbData.recentActivity || [],
       notifications,
       profileCompletion: this.calculateProfileCompletion(
@@ -239,6 +257,7 @@ export class UsersService {
     const user = await this.userModel.findById(userId).exec();
     if (!user) throw new NotFoundException('User not found');
     const saved = user.preferences || {};
+    const agent = await this.userModel.db.collection('application_agent_accounts').findOne({userId},{projection:{settings:1}}).catch(()=>null);
     return {
       id: 'prefs-1',
       userId,
@@ -253,10 +272,11 @@ export class UsersService {
       minimumSalary: user?.expectedPackageFullTime || null,
       maximumSalary: null,
       salaryCurrency: 'INR',
-      visaSponsorshipNeeded: false,
-      automationEnabled: saved.automationEnabled ?? true,
-      dailyEmailAlerts: saved.dailyEmailAlerts ?? true,
+      visaSponsorshipNeeded: null,
+      dailyEmailAlerts: true,
       applicationAlerts: true,
+      ...saved,
+      automationEnabled: Boolean(agent?.settings?.enabled && agent?.settings?.consent),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -266,17 +286,26 @@ export class UsersService {
     const user = await this.userModel.findById(userId).exec();
     if (!user) throw new NotFoundException('User not found');
     if (data.employmentTypes) user.employmentTypes = data.employmentTypes;
-    user.preferences = { ...(user.preferences || {}), ...data };
+    user.preferences = { ...(user.preferences || {}), ...Object.fromEntries(Object.entries(data).filter(([,value])=>value!==undefined)) };
     await user.save();
+    await this.markSheetDirty();
     return { ...(user.preferences || {}), employmentTypes: user.employmentTypes };
   }
 
   async updateAvatar(userId: string, file: Express.Multer.File) {
-    const avatarUrl = `/uploads/${file.filename}`;
+    const bytes = file.buffer;
+    if (!bytes || bytes.length > 512 * 1024 || bytes.length < 12) throw new BadRequestException('Avatar must be an image of at most 512 KB.');
+    const mime = file.mimetype;
+    const valid = mime === 'image/png' ? bytes.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex'))
+      : mime === 'image/jpeg' ? bytes[0]===0xff && bytes[1]===0xd8 && bytes[2]===0xff
+      : mime === 'image/webp' ? bytes.subarray(0,4).toString()==='RIFF' && bytes.subarray(8,12).toString()==='WEBP' : false;
+    if (!valid) throw new BadRequestException('Only valid PNG, JPG or WebP avatars are accepted.');
+    const avatarUrl = `data:${mime};base64,${bytes.toString('base64')}`;
     const user = await this.userModel.findById(userId).exec();
     if (user) {
       user.avatarUrl = avatarUrl;
       await user.save();
+    await this.markSheetDirty();
     }
 
     await this.activityLogger.log(
@@ -294,6 +323,7 @@ export class UsersService {
     if (user) {
       user.avatarUrl = undefined;
       await user.save();
+    await this.markSheetDirty();
     }
 
     await this.activityLogger.log(

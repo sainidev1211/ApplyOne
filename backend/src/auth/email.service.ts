@@ -3,20 +3,20 @@
 // Uses RESEND_API_KEY from backend/.env
 // =============================================================================
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private readonly resend: Resend;
+  private readonly resend: Resend | null;
   private readonly fromEmail: string;
   private readonly appUrl: string;
 
   constructor(private readonly config: ConfigService) {
     const apiKey = this.config.get<string>('RESEND_API_KEY', '');
-    this.resend = new Resend(apiKey);
+    this.resend = apiKey && process.env.LOCAL_ONLY !== 'true' ? new Resend(apiKey) : null;
     this.fromEmail = this.config.get<string>('EMAIL_FROM', 'ApplyOne <noreply@applyone.co>');
     const appUrl = this.config.get<string>('FRONTEND_URL');
     if (!appUrl) {
@@ -24,14 +24,17 @@ export class EmailService {
         'FRONTEND_URL is not defined. Set the environment variable FRONTEND_URL for email links to work correctly.',
       );
     }
-    this.appUrl = appUrl;
+    this.appUrl = appUrl.split(',')[0].trim();
   }
+
+  isConfigured(): boolean { return !!this.resend; }
+  private client(): Resend { if (!this.resend) throw new ServiceUnavailableException('Email delivery is not configured.'); return this.resend; }
 
   async sendVerificationEmail(email: string, token: string, fullName: string): Promise<void> {
     const verifyUrl = `${this.appUrl}/verify-email?token=${token}`;
 
     try {
-      await this.resend.emails.send({
+      await this.client().emails.send({
         from: this.fromEmail,
         to: email,
         subject: 'Verify your ApplyOne account',
@@ -74,7 +77,7 @@ export class EmailService {
     const resetUrl = `${this.appUrl}/reset-password?token=${token}`;
 
     try {
-      await this.resend.emails.send({
+      await this.client().emails.send({
         from: this.fromEmail,
         to: email,
         subject: 'Reset your ApplyOne password',
@@ -117,7 +120,7 @@ export class EmailService {
     const loginUrl = `${this.appUrl}/login`;
 
     try {
-      await this.resend.emails.send({
+      await this.client().emails.send({
         from: this.fromEmail,
         to: email,
         subject: 'ApplyOne Sign-In Method Reminder',

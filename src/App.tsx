@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { MotionConfig } from "framer-motion";
 import { BrowserRouter } from 'react-router-dom';
 import { ThemeProvider } from '@/design-system/ThemeProvider';
 import { AppRoutes } from '@/routes/AppRoutes';
@@ -63,7 +64,7 @@ export function App() {
   }, [user, signOut]);
 
   return (
-    <BrowserRouter>
+    <MotionConfig reducedMotion="user"><BrowserRouter>
       <ThemeProvider defaultTheme="light">
         <div className="min-h-screen bg-bg-light dark:bg-bg-dark text-text-primary-light dark:text-text-primary-dark transition-colors duration-300">
           <AppRoutes />
@@ -71,7 +72,7 @@ export function App() {
           <AIChatbox />
         </div>
       </ThemeProvider>
-    </BrowserRouter>
+    </BrowserRouter></MotionConfig>
   );
 }
 

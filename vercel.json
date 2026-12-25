@@ -25,6 +25,10 @@
   ],
   "rewrites": [
     {
+      "source": "/job-application-automation",
+      "destination": "/job-application-automation.html"
+    },
+    {
       "source": "/((?!.*\\.[\\w]+$).*)",
       "destination": "/index.html"
     }

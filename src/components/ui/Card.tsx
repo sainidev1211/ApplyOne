@@ -10,8 +10,8 @@ export function Card({ children, className, hoverable = false, ...props }: CardP
   return (
     <div
       className={cn(
-        'bg-white dark:bg-card-dark border border-border-light dark:border-border-dark rounded-2xl shadow-sm overflow-hidden transition-all duration-300',
-        hoverable && 'hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 hover:-translate-y-1',
+        'bg-white dark:bg-card-dark border border-border-light dark:border-border-dark rounded-xl shadow-sm min-w-0 overflow-hidden transition-shadow duration-200',
+        hoverable && 'hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 motion-safe:hover:-translate-y-0.5 motion-safe:transition-transform',
         className
       )}
       {...props}

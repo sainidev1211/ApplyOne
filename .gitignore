@@ -36,3 +36,30 @@ backend/uploads/*
 *.rdb
 dump.rdb
 
+
+.npm-cache/
+
+.deliverables/
+
+.local-dev/
+
+dist-real/
+
+.runtime-local/
+
+.local-test/
+
+# Never commit environment secrets or candidate artifacts
+.env.*
+!.env.example
+!**/.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.db
+*.rdb
+backend/uploads/
+.runtime-local/

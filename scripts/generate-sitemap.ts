@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BLOG_POSTS } from '../src/data/blogPosts.ts';
-import { getProgrammaticCombos, getInternshipCities } from '../src/data/programmaticJobs.ts';
+import { automationGuide } from '../src/data/automationGuide.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -62,7 +62,7 @@ export function generateSitemaps() {
   const coreUrls: SitemapUrl[] = [
     { loc: `${BASE_URL}/`, lastmod: TODAY, changefreq: 'daily', priority: '1.0' },
     { loc: `${BASE_URL}/blog`, lastmod: TODAY, changefreq: 'daily', priority: '0.9' },
-    { loc: `${BASE_URL}/jobs`, lastmod: TODAY, changefreq: 'daily', priority: '0.9' },
+    { loc: `${BASE_URL}${automationGuide.path}`, lastmod: '2026-12-25', changefreq: 'monthly', priority: '0.9' },
     { loc: `${BASE_URL}/privacy`, lastmod: '2026-08-01', changefreq: 'monthly', priority: '0.3' },
     { loc: `${BASE_URL}/terms`, lastmod: '2026-08-01', changefreq: 'monthly', priority: '0.3' },
   ];
@@ -75,31 +75,15 @@ export function generateSitemaps() {
     priority: '0.8',
   }));
 
-  // 3. Programmatic job combos (only active/verified combinations)
-  const combos = getProgrammaticCombos();
-  const internshipCities = getInternshipCities();
-
-  const jobUrls: SitemapUrl[] = [
-    ...combos.map((c) => ({
-      loc: `${BASE_URL}/jobs/${c.city}/${c.role}`,
-      lastmod: TODAY,
-      changefreq: 'daily' as const,
-      priority: '0.8',
-    })),
-    ...internshipCities.map((ic) => ({
-      loc: `${BASE_URL}/internships/${ic.city}`,
-      lastmod: TODAY,
-      changefreq: 'daily' as const,
-      priority: '0.8',
-    })),
-  ];
+  // Only real canonical directory pages, never static fabricated listings or redirects.
+  const jobUrls: SitemapUrl[] = [{loc: `${BASE_URL}/jobs`,lastmod:TODAY,changefreq:'daily',priority:'0.9'}];
 
   const allUrls = [...coreUrls, ...blogUrls, ...jobUrls];
 
   console.log(`  • Core URLs: ${coreUrls.length}`);
   console.log(`  • Blog Guides URLs: ${blogUrls.length}`);
-  console.log(`  • Verified Job & Internship Landing URLs: ${jobUrls.length}`);
-  console.log(`  • Total indexed URLs: ${allUrls.length}`);
+  console.log(`  • Canonical jobs directory URLs: ${jobUrls.length}`);
+  console.log(`  • Total submitted URLs (indexing not guaranteed): ${allUrls.length}`);
 
   // Ensure public directory exists
   if (!fs.existsSync(PUBLIC_DIR)) {

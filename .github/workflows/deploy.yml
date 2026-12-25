@@ -1,48 +1,32 @@
-name: Backend CI/CD
-
+name: ApplyOne validation
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
-
+    branches: [main]
 jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
-    
-    defaults:
-      run:
-        working-directory: ./backend
-
-    steps:
-    - uses: actions/checkout@v3
-
-    - name: Use Node.js
-      uses: actions/setup-node@v3
-      with:
-        node-version: '20.x'
-        cache: 'npm'
-        cache-dependency-path: './backend/package-lock.json'
-
-    - name: Install Dependencies
-      run: npm ci
-
-    - name: Generate Prisma Client
-      run: npx prisma generate
-      env:
-        DATABASE_URL: "postgresql://dummy:dummy@localhost:5432/dummy"
-
-    - name: TypeScript Validation
-      run: npx tsc --noEmit
-
-    - name: Build Application
-      run: npm run build
-
-  # Placeholder for deployment (e.g. AWS ECS, Render, Railway)
-  deploy:
-    needs: build-and-test
-    if: github.ref == 'refs/heads/main'
+  validate:
     runs-on: ubuntu-latest
     steps:
-    - name: Deploy Placeholder
-      run: echo "Deploying to production environment..."
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run test:pricing && npm run test:browser-assist
+      - run: npm ci --ignore-scripts
+        working-directory: backend
+      - run: npm run prisma:generate
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+      - run: npm run test:agent
+        working-directory: backend
+  # Deployment intentionally not configured. Production requires a verified
+  # backend host, credential provisioning, database migration review, backups,
+  # private Sheets configuration, and explicit submission authorization.

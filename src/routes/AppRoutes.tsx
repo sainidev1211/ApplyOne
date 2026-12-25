@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { MainLayout } from '@/layouts/MainLayout';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { DashboardLayout } from '@/layouts/DashboardLayout';
@@ -8,6 +8,7 @@ import { LoadingSpinner } from '@/components/ui/States';
 import { useAuthStore } from '@/store/authStore';
 
 // Lazy load pages for chunk optimizations
+const JobAutomationGuide = lazy(() => import('@/pages/JobAutomationGuide'));
 const LandingPage = lazy(() => import('@/pages/LandingPage'));
 const Login = lazy(() => import('@/pages/Login'));
 const Signup = lazy(() => import('@/pages/Signup'));
@@ -17,6 +18,9 @@ const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
 const CompleteProfile = lazy(() => import('@/pages/CompleteProfile'));
 const AuthCallback = lazy(() => import('@/pages/AuthCallback'));
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
+const ManualApply = lazy(() => import('@/pages/ManualApply'));
+const ManualJobDetails = lazy(() => import('@/pages/jobs/ManualJobDetails'));
+const Automation = lazy(() => import('@/pages/Automation'));
 const Subscriptions = lazy(() => import('@/pages/Subscriptions'));
 const AtsChecker = lazy(() => import('@/pages/AtsChecker'));
 const Settings = lazy(() => import('@/pages/Settings'));
@@ -41,6 +45,12 @@ function UserDashboardOnly({ children }: { children: React.ReactNode }) {
 }
 
 export function AppRoutes() {
+  const location = useLocation();
+  const separate = import.meta.env.VITE_LOCAL_PORTALS === 'true';
+  const adminPort = window.location.port === '3001';
+  const adminPath = /^\/(portal-access|admin(?:-login)?)(?:\/|$)/.test(location.pathname);
+  if (separate && adminPort && !adminPath) return <Navigate to="/portal-access/login" replace />;
+  if (separate && !adminPort && adminPath) return <Navigate to="/login" replace />;
   return (
     <Suspense
       fallback={
@@ -59,6 +69,7 @@ export function AppRoutes() {
           <Route path="/blog" element={<BlogIndex />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/jobs" element={<JobsDirectory />} />
+          <Route path="/job-application-automation" element={<JobAutomationGuide />} />
           <Route path="/jobs/:city/:role" element={<ProgrammaticJobPage />} />
           <Route path="/internships/:city" element={<ProgrammaticJobPage isInternship />} />
         </Route>
@@ -87,6 +98,9 @@ export function AppRoutes() {
           }
         >
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard/manual" element={<ManualApply />} />
+          <Route path="/dashboard/manual/:jobId" element={<ManualJobDetails />} />
+          <Route path="/dashboard/automation" element={<Automation />} />
           <Route path="/dashboard/subscriptions" element={<Subscriptions />} />
           <Route path="/dashboard/ats-checker" element={<AtsChecker />} />
           <Route path="/dashboard/settings" element={<Settings />} />

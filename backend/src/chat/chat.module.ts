@@ -5,11 +5,12 @@ import { ChatService } from './chat.service.js';
 import { AiModule } from '../ai/ai.module.js';
 import { KnowledgeBaseModule } from '../knowledge-base/knowledge-base.module.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { GroqAiAdapter } from '../ai/adapters/groq-ai.adapter.js';
+import { AgentModule } from '../agent/agent.module.js';
+import { PlanAssistantService } from './plan-assistant.service.js';
 
 @Module({
-  imports: [AiModule, KnowledgeBaseModule],
+  imports: [AgentModule],
   controllers: [ChatController, PublicChatController],
-  providers: [ChatService, PrismaService, GroqAiAdapter],
+  providers: [ChatService, PlanAssistantService, PrismaService],
 })
 export class ChatModule {}

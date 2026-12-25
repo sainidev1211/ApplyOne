@@ -43,7 +43,7 @@ export function SEO({
   const finalUrl =
     canonical ||
     (typeof window !== 'undefined'
-      ? window.location.href
+      ? 'https://www.applyone.co.in' + window.location.pathname
       : 'https://www.applyone.co.in/');
 
   const finalImage =
@@ -109,15 +109,11 @@ export function SEO({
 
     updateMetaTag('name', 'description', finalDesc);
 
-    updateMetaTag(
-      'name',
-      'robots',
-      'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1',
-    );
-
-    updateMetaTag('name', 'googlebot', 'index, follow');
-
-    updateMetaTag('name', 'bingbot', 'index, follow');
+    const privatePage=/^\/(dashboard|portal-access|admin|login|signup|complete-profile|verify-email|forgot-password|reset-password|auth)(?:\/|$)/.test(window.location.pathname);
+    const robots=privatePage?'noindex, nofollow':'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+    updateMetaTag('name','robots',robots);
+    updateMetaTag('name','googlebot',privatePage?'noindex, nofollow':'index, follow');
+    updateMetaTag('name','bingbot',privatePage?'noindex, nofollow':'index, follow');
 
     updateMetaTag('name', 'author', appName);
 

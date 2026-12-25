@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { signupSchema, SignupInput } from '@/utils/validation';
 import { useAuthStore } from '@/store/authStore';
+import {previewTiers} from '@/config/pricing';
 import { ROUTES } from '@/config/appConfig';
 import { toast } from '@/store/toastStore';
 import { Input } from '@/components/ui/Input';
@@ -17,6 +18,8 @@ import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
 export default function Signup() {
   const { signUp, loading } = useAuthStore();
   const navigate = useNavigate();
+  const [params]=useSearchParams();
+  const chosenPlan=previewTiers.find(p=>p.id===params.get('plan'));const dayPass=params.get('period')==='day';
   const [resume, setResume] = useState<File | null>(null);
   const [resumeFileName, setResumeFileName] = useState<string>('');
   const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<SignupInput>({
@@ -35,7 +38,7 @@ export default function Signup() {
     const result = await signUp(body);
     if (result.success) {
       toast.success('Account created successfully.', 'Welcome to ApplyOne');
-      navigate(ROUTES.DASHBOARD, { replace: true });
+      navigate(chosenPlan?ROUTES.SUBSCRIPTIONS+'?plan='+chosenPlan.id+(dayPass?'&period=day':''):ROUTES.DASHBOARD, { replace: true });
     } else {
       toast.error(result.error || 'Unable to create your account.', 'Registration failed');
     }
@@ -47,8 +50,9 @@ export default function Signup() {
       <div className="space-y-6 text-left">
         <div className="text-center space-y-2">
           <h2 className="text-2xl font-bold text-text-primary-light dark:text-text-primary-dark">Create your account</h2>
-          <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">Fill in your details to get started.</p>
+          <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">Fill in your details to get started.</p>{chosenPlan&&<p className="text-sm font-semibold text-primary">Selected: {chosenPlan.name} · ₹{dayPass?chosenPlan.dayPrice:chosenPlan.monthlyPrice}/{dayPass?'24 hours':'30 days'}. Registration is free; payment is separate.</p>}
         </div>
+        <p className="rounded-lg border border-border-light dark:border-border-dark px-3 py-2 text-xs text-text-secondary-light dark:text-text-secondary-dark">Password accounts can sign in immediately. Email ownership verification and recovery require a configured mail service; no verification email is sent here.</p>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -77,15 +81,16 @@ export default function Signup() {
             
             <div className="space-y-3">
               <label className="block text-sm font-medium text-text-primary-light dark:text-text-primary-dark">Select Preferred Employment Type</label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2">
                 {[
-                  { value: 'FULL_TIME', label: 'Full Time', icon: '💼' },
-                  { value: 'PART_TIME', label: 'Part Time', icon: '⏰' },
-                  { value: 'INTERNSHIP', label: 'Internship', icon: '🎓' },
+                  { value: 'FULL_TIME', label: 'Full Time' },
+                  { value: 'PART_TIME', label: 'Part Time' },
+                  { value: 'INTERNSHIP', label: 'Internship' },
                 ].map((type) => (
                   <button
                     key={type.value}
                     type="button"
+                    aria-pressed={selectedEmploymentType === type.value}
                     onClick={() => setValue('selectedEmploymentType', type.value as any)}
                     className={`p-3 rounded-lg border-2 transition-all flex flex-col items-center gap-2 ${
                       selectedEmploymentType === type.value
@@ -93,7 +98,7 @@ export default function Signup() {
                         : 'border-border-light dark:border-border-dark hover:border-primary/50'
                     }`}
                   >
-                    <span className="text-2xl">{type.icon}</span>
+
                     <span className="text-sm font-medium">{type.label}</span>
                   </button>
                 ))}
@@ -162,7 +167,7 @@ export default function Signup() {
         <GoogleAuthButton buttonText="Continue with Google" />
 
         <p className="text-center text-sm text-text-secondary-light dark:text-text-secondary-dark pt-2">
-          Already have an account? <Link to={ROUTES.LOGIN} className="font-semibold text-primary hover:underline">Sign in</Link>
+          Already have an account? <Link to={ROUTES.LOGIN+(chosenPlan?'?plan='+chosenPlan.id+(dayPass?'&period=day':''):'')} className="font-semibold text-primary hover:underline">Sign in</Link>
         </p>
       </div>
     </>

@@ -1,4 +1,4 @@
-import { Controller, Post, Param, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Body, Param, ParseUUIDPipe, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JobImportService } from './job-import.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
@@ -14,9 +14,15 @@ import { UserRole } from '@prisma/client';
 export class JobImportController {
   constructor(private readonly jobImportService: JobImportService) {}
 
+  @Get()
+  listSources() { return this.jobImportService.listSources(); }
+
+  @Post()
+  createSource(@Body() data: {companyId:string;provider:string;boardUrl:string}) { return this.jobImportService.createSource(data); }
+
   @Post(':sourceId/trigger')
   @ApiOperation({ summary: 'Admin: Trigger manual job import' })
-  triggerImport(@Param('sourceId') sourceId: string) {
+  triggerImport(@Param('sourceId', new ParseUUIDPipe()) sourceId: string) {
     return this.jobImportService.importJobs(sourceId);
   }
 }

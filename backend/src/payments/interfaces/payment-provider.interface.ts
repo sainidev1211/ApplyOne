@@ -1,5 +1,6 @@
 export interface CreatePaymentSessionParams {
   userId: string;
+  receipt?: string;
   planId: string;
   amount: number;
   currency: string;

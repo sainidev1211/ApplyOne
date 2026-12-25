@@ -63,7 +63,7 @@ export default function PrivacyPolicy() {
                 3. How Your Data Is Secured
               </h2>
               <p className="text-sm md:text-base text-text-secondary-light leading-relaxed">
-                We implement industry-grade encryption models and security architectures to secure candidate details. Access is restricted to authenticated users and authorized platform services.
+                Candidate records are access restricted. Private resumes are downloaded through authenticated APIs. The optional Google Drive archive is separate from your ordinary account and enabled only with your informed opt-in; files are restricted to the designated owner.
               </p>
             </section>
 
@@ -72,7 +72,7 @@ export default function PrivacyPolicy() {
                 4. Matchmaking & Dispatch Data Disclosures
               </h2>
               <p className="text-sm md:text-base text-text-secondary-light leading-relaxed">
-                To run automated placement campaigns, ApplyOne matches candidate criteria to hiring portal APIs. We only dispatch identity details to recruiter platforms once our advanced matching algorithms score compatibility triggers above standard parameters, and with your consent as defined during the matching wizard flow.
+                ApplyOne prepares matches using confirmed profile information. No information is sent to an employer until you approve that specific submission or complete the employer form yourself. If enabled, the private Drive archive stores a copy of your application-relevant details, preferences and chosen resume with the designated admin owner. It is not publicly shared; password, OTP, payment and identity-document fields are excluded. You may withdraw and delete this archive; it expires 180 days after the last material update, with minimal access audits retained for 365 days.
               </p>
             </section>
 
@@ -81,7 +81,7 @@ export default function PrivacyPolicy() {
                 5. Your Legal Rights
               </h2>
               <p className="text-sm md:text-base text-text-secondary-light leading-relaxed">
-                Under certain circumstances, you have rights under data protection laws in relation to your personal data, including the right to request access, correction, erasure, restriction, transfer, or to withdraw consent. You can delete your resume data or cancel your active subscription directly inside the dashboard settings at any time.
+                Under certain circumstances, you have rights under data protection laws in relation to your personal data, including the right to request access, correction, erasure, restriction, transfer, or to withdraw consent. You can manage saved resumes, withdraw and delete an optional archive in the Application Agent, or request cancellation of an existing subscription from Billing History.
               </p>
             </section>
 

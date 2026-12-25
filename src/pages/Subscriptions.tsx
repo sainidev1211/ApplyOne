@@ -1,363 +1,72 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { Link,useSearchParams } from 'react-router-dom';
+import {previewTiers,dailyCost} from '@/config/pricing';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { useAuthStore } from '@/store/authStore';
+import { subscriptionsApi, paymentsApi, agentApi, type AgentEntitlement, type AgentState } from '@/services/api/apiClient';
 import { toast } from '@/store/toastStore';
-import { plansApi, subscriptionsApi } from '@/services/api/apiClient';
-import { PRICING_PLANS } from '@/config/appConfig';
-import RazorpayCheckout from '@/components/ui/RazorpayCheckout';
-
-export default function Subscriptions() {
-  const { profile } = useAuthStore();
-  const [loading, setLoading] = useState(true);
-  const [plans, setPlans] = useState<any[]>([]);
-  const [currentSubscription, setCurrentSubscription] = useState<any | null>(null);
-  const [showCancelModal, setShowCancelModal] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [plansRes, subRes] = await Promise.allSettled([plansApi.getPublic(), subscriptionsApi.getCurrent()]);
-      if (plansRes.status === 'fulfilled' && Array.isArray(plansRes.value) && plansRes.value.length > 0) {
-        setPlans(plansRes.value);
-      } else {
-        setPlans(
-          PRICING_PLANS.map((p) => ({
-            id: p.id,
-            name: p.name,
-            monthlyPrice: parseInt(p.price.replace(/[^\d]/g, ''), 10) || 999,
-            description: p.description,
-            features: p.features,
-          }))
-        );
-      }
-      if (subRes.status === 'fulfilled') setCurrentSubscription(subRes.value || null);
-    } catch (error: any) {
-      console.warn('[Subscriptions] load failed', error);
-      setPlans(
-        PRICING_PLANS.map((p) => ({
-          id: p.id,
-          name: p.name,
-          monthlyPrice: parseInt(p.price.replace(/[^\d]/g, ''), 10) || 999,
-          description: p.description,
-          features: p.features,
-        }))
-      );
-      setCurrentSubscription(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const activePlan = useMemo(() => {
-    if (!currentSubscription) return null;
-    return currentSubscription.plan || plans.find((plan) => plan.id === currentSubscription.planId) || null;
-  }, [currentSubscription, plans]);
-
-  const formatDate = (value?: string | Date | null) => {
-    if (!value) return 'Not available';
-    return new Date(value).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-  };
-
-  const handlePaymentSuccess = async () => {
-    await loadData();
-    toast.success('Subscription activated successfully.', 'Payment Successful');
-  };
-
-  const handlePaymentError = (error: any) => {
-    toast.error(error?.message || 'Payment could not be completed.', 'Payment Failed');
-  };
-
-  const normalizeFeatures = (features: any) => {
-    if (Array.isArray(features)) return features;
-    if (features && typeof features === 'object') return Object.values(features);
-    return [];
-  };
-
-  const isSubscriptionUsable = Boolean(
-    currentSubscription &&
-    currentSubscription.status === 'ACTIVE' &&
-    new Date(currentSubscription.expiresAt || 0).getTime() > Date.now(),
-  );
-
-  const handleConfirmCancel = async () => {
-    setCancelling(true);
-    try {
-      await subscriptionsApi.cancel({ reason: 'User requested cancellation via dashboard' });
-      toast.success('Your cancellation request has been submitted. Our team will process it shortly.', 'Cancellation Submitted');
-      setShowCancelModal(false);
-      await loadData();
-    } catch (err: any) {
-      toast.error(err.message || 'Cancellation request failed. Please contact support.', 'Cancellation Failed');
-    } finally {
-      setCancelling(false);
-    }
-  };
-
-  // Determine the popular plan: prefer 'elite', fallback to last plan
-  const getIsPopular = (plan: any, idx: number) => {
-    const hasElite = plans.some((p) => p.id === 'elite');
-    if (hasElite) return plan.id === 'elite';
-    return idx === plans.length - 1;
-  };
-
-  return (
-    <div className="space-y-8 text-left max-w-6xl mx-auto px-4 py-6 md:px-0">
-      <div className="space-y-2">
-        <div className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-blue-700 dark:border-blue-900/70 dark:bg-blue-950/40 dark:text-blue-300">
-          Billing &amp; Plans
-        </div>
-        <h1 className="text-2xl font-sans font-bold text-text-primary-light dark:text-text-primary-dark md:text-3xl">
-          Subscription Management
-        </h1>
-        <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark mt-1">
-          Choose a plan, complete secure Razorpay checkout, and unlock the dashboard features for your billing cycle.
-        </p>
-      </div>
-
-      {loading ? (
-        <Card className="rounded-2xl border border-slate-200 bg-white/90 p-6 text-sm text-text-secondary-light dark:border-slate-700 dark:bg-slate-900/80 dark:text-slate-300 shadow-lg shadow-slate-200/60 dark:shadow-none">
-          Loading plans and subscription status...
-        </Card>
-      ) : isSubscriptionUsable ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="md:col-span-2">
-            <Card className="relative h-full overflow-hidden rounded-3xl border border-blue-100 bg-gradient-to-br from-white via-blue-50/70 to-cyan-50/80 p-6 shadow-xl shadow-blue-100/60 dark:border-slate-700 dark:from-slate-900 dark:via-slate-900 dark:to-cyan-950/40 dark:shadow-none">
-              <div className="absolute -right-8 -top-8 h-40 w-40 rounded-full bg-blue-500/10 blur-3xl" />
-              <div className="absolute bottom-0 left-0 h-28 w-28 rounded-full bg-cyan-500/10 blur-3xl" />
-
-              <div className="relative z-10">
-                <div className="flex items-center justify-between mb-5">
-                  <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300">
-                    Active Subscription
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600 ring-1 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900/70">
-                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                    Active
-                  </span>
-                </div>
-
-                <h2 className="text-3xl font-extrabold text-text-primary-light dark:text-text-primary-dark">
-                  {activePlan?.name}
-                </h2>
-                <p className="mt-2 text-sm text-text-secondary-light dark:text-text-secondary-dark">
-                  Your benefits are active and will remain available until the expiry date below.
-                </p>
-
-                <div className="mt-6 grid grid-cols-2 gap-4 rounded-2xl border border-slate-200 bg-white/70 p-4 backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/50">
-                  <div>
-                    <span className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Start Date
-                    </span>
-                    <span className="mt-2 block text-sm font-semibold text-text-primary-light dark:text-text-primary-dark">
-                      {formatDate(currentSubscription.startDate)}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Expiration Date
-                    </span>
-                    <span className="mt-2 block text-sm font-semibold text-text-primary-light dark:text-text-primary-dark">
-                      {formatDate(currentSubscription.expiresAt)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="relative z-10 mt-8 flex items-baseline justify-between gap-4 border-t border-slate-200 pt-5 dark:border-slate-700">
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-3xl font-extrabold text-text-primary-light dark:text-text-primary-dark">
-                    ₹{activePlan?.monthlyPrice || 0}
-                  </span>
-                  <span className="text-xs text-text-secondary-light dark:text-text-secondary-dark">/month</span>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowCancelModal(true)}
-                  className="text-xs rounded-xl border-red-200 bg-white/80 text-red-600 hover:bg-red-50 dark:border-red-900/50 dark:bg-slate-800 dark:text-red-400 dark:hover:bg-red-950/20"
-                >
-                  Cancel Plan
-                </Button>
-              </div>
-            </Card>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.05 }}>
-            <Card className="h-full rounded-3xl border border-slate-200 bg-white/90 p-6 shadow-lg shadow-slate-200/50 dark:border-slate-700 dark:bg-slate-900/80 dark:shadow-none">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-4">
-                Included Benefits
-              </h3>
-              <ul className="space-y-3.5 text-sm text-text-secondary-light dark:text-text-secondary-dark">
-                {normalizeFeatures(activePlan?.features).map((feature: string, idx: number) => (
-                  <li key={`${feature}-${idx}`} className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
-                    <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300 text-xs">
-                      ✓
-                    </span>
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </motion.div>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          <Card className="rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-lg shadow-slate-200/50 dark:border-slate-700 dark:bg-slate-900/80 dark:shadow-none">
-            <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">
-              No active subscription found. Pick a plan below to complete a secure Razorpay checkout and unlock your account.
-            </p>
-          </Card>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
-            {plans.length > 0 ? (
-              plans.map((plan, idx) => {
-                const isPopular = getIsPopular(plan, idx);
-                return (
-                  <motion.div
-                    key={plan.id}
-                    initial={{ opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: idx * 0.06 }}
-                  >
-                    <Card className={`relative h-full overflow-hidden rounded-3xl border p-6 shadow-xl transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl ${
-                      isPopular
-                        ? 'border-indigo-500 bg-gradient-to-b from-white via-indigo-50/60 to-violet-50/80 shadow-indigo-100/60 dark:border-indigo-500 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/40 dark:shadow-none'
-                        : 'border-slate-200 bg-white/90 shadow-slate-200/50 dark:border-slate-700 dark:bg-slate-900/80 dark:shadow-none'
-                    }`}>
-                      {isPopular && (
-                        <div className="absolute right-4 top-4">
-                          <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-indigo-700 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300">
-                            Most Popular
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="space-y-6 pt-5">
-                        <div>
-                          <h3 className="text-xl font-bold text-text-primary-light dark:text-text-primary-dark">{plan.name}</h3>
-                          <p className="mt-1 text-sm text-text-secondary-light dark:text-text-secondary-dark">
-                            {plan.description || 'Flexible access for your job search workflow.'}
-                          </p>
-                        </div>
-
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-3xl font-extrabold text-text-primary-light dark:text-text-primary-dark">₹{plan.monthlyPrice || 0}</span>
-                          <span className="text-xs text-text-secondary-light dark:text-text-secondary-dark">/month</span>
-                        </div>
-
-                        <ul className="space-y-2.5 text-sm text-text-secondary-light dark:text-text-secondary-dark">
-                          {normalizeFeatures(plan.features).map((feature: string, featureIdx: number) => (
-                            <li key={`${plan.id}-${featureIdx}`} className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
-                              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-300 text-xs">
-                                ✓
-                              </span>
-                              <span>{feature}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      <div className="mt-6">
-                        <RazorpayCheckout
-                          planId={plan.id}
-                          onSuccess={handlePaymentSuccess}
-                          onError={handlePaymentError}
-                        />
-                      </div>
-                    </Card>
-                  </motion.div>
-                );
-              })
-            ) : (
-              <Card className="p-6 md:col-span-3 text-sm text-text-secondary-light dark:text-text-secondary-dark rounded-2xl border border-slate-200 bg-white/90 dark:border-slate-700 dark:bg-slate-900/80">
-                No plans are available right now. Please contact support (supportapplyone@gmail.com) or try again later.
-              </Card>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Cancellation Confirmation Modal */}
-      <AnimatePresence>
-        {showCancelModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ duration: 0.2 }}
-              className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
-            >
-              <div className="flex items-center gap-3 mb-4">
-                <span className="text-2xl">⚠️</span>
-                <h2 className="text-lg font-bold text-text-primary-light dark:text-text-primary-dark">
-                  Cancel Your Subscription?
-                </h2>
-              </div>
-
-              <div className="space-y-3 text-sm text-text-secondary-light dark:text-text-secondary-dark">
-                <p>
-                  Are you sure you want to cancel your subscription?
-                </p>
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
-                  <p className="font-semibold text-amber-800 dark:text-amber-300 mb-1">Important — No Refunds</p>
-                  <p className="text-amber-700 dark:text-amber-400 leading-relaxed">
-                    Your subscription cancellation will be processed according to ApplyOne's cancellation policy.
-                    Payments already made are <strong>non-refundable</strong>. You will continue to have access
-                    until your current billing period ends.
-                  </p>
-                </div>
-                <p>
-                  If you need assistance or have any questions, please contact our support team at{' '}
-                  <a
-                    href="mailto:supportapplyone@gmail.com"
-                    className="font-semibold text-primary hover:underline"
-                  >
-                    supportapplyone@gmail.com
-                  </a>
-                </p>
-              </div>
-
-              <div className="mt-6 flex flex-col sm:flex-row gap-3">
-                <Button
-                  variant="outline"
-                  className="flex-1 rounded-xl"
-                  onClick={() => setShowCancelModal(false)}
-                  disabled={cancelling}
-                >
-                  Keep Subscription
-                </Button>
-                <Button
-                  variant="outline"
-                  className="flex-1 rounded-xl border-red-200 bg-red-50 text-red-600 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400"
-                  onClick={handleConfirmCancel}
-                  disabled={cancelling}
-                >
-                  {cancelling ? 'Submitting...' : 'Cancel Subscription'}
-                </Button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
+import { ROUTES } from '@/config/appConfig';
+type CheckoutPlan={id:string;name:string;amount:number;currency:string;billingPeriod:'DAY'|'MONTH'};
+type CheckoutConfig={enabled:boolean;mode:string;reason:string;plans:CheckoutPlan[]};
+type RazorpayResult={razorpay_payment_id:string;razorpay_order_id:string;razorpay_signature:string};
+type RazorpayInstance={open:()=>void;on:(event:string,handler:()=>void)=>void};
+type RazorpayFactory=new (options:Record<string,unknown>)=>RazorpayInstance;
+const getRazorpay=()=> (window as Window&{Razorpay?:RazorpayFactory}).Razorpay;
+async function loadCheckout():Promise<RazorpayFactory>{
+  const found=getRazorpay();if(found)return found;
+  return new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src='https://checkout.razorpay.com/v1/checkout.js';script.async=true;
+    const timer=window.setTimeout(()=>{script.remove();reject(new Error('Razorpay checkout did not load.'))},12000);
+    script.onload=()=>{clearTimeout(timer);const factory=getRazorpay();if(factory)resolve(factory);else reject(new Error('Checkout is unavailable.'))};
+    script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Razorpay checkout is unavailable.'))};
+    document.head.appendChild(script);
+  });
 }
-
+const formatDate=(date?:string)=>date?new Date(date).toLocaleDateString():'—';
+export default function Subscriptions(){
+  const [params,setParams]=useSearchParams();const selected=previewTiers.find(t=>t.id===params.get('plan'));
+  const period=params.get('period')==='day'?'DAY':'MONTH',isDay=period==='DAY';
+  const [payments,setPayments]=useState<any[]>([]),[subscription,setSubscription]=useState<any>(null),[busy,setBusy]=useState(true),[error,setError]=useState('');
+  const [entitlement,setEntitlement]=useState<AgentEntitlement|null>(null);const [agent,setAgent]=useState<AgentState|null>(null);
+  const [checkout,setCheckout]=useState<CheckoutConfig|null>(null),[checkingOut,setCheckingOut]=useState(false),[checkoutNotice,setCheckoutNotice]=useState('');
+  async function refresh(){setBusy(true);setError('');const [p,s,c,a]=await Promise.allSettled([paymentsApi.getHistory(),subscriptionsApi.getCurrent(),paymentsApi.checkoutConfig(),agentApi.get()]);if(p.status==='fulfilled')setPayments(Array.isArray(p.value)?p.value:[]);else setError('Payment history could not be loaded.');setSubscription(s.status==='fulfilled'?s.value:null);setEntitlement(a.status==='fulfilled'?a.value.entitlement??null:null);setAgent(a.status==='fulfilled'?a.value:null);setCheckout(c.status==='fulfilled'?c.value:null);setBusy(false);}
+  useEffect(()=>{refresh();},[]);
+  const cancel=async()=>{if(!window.confirm('Cancel paid automation access now? Your existing history and free manual tools remain available.'))return;setBusy(true);try{await subscriptionsApi.cancel({reason:'User requested cancellation via dashboard'});toast.success('Cancellation requested');await refresh();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+  const startCheckout=async(plan:CheckoutPlan)=>{
+    if(checkingOut||!checkout?.enabled||entitlement?.allowed)return;
+    const duration=plan.billingPeriod==='DAY'?'24 hours':'30 days';
+    const isTest=checkout.mode==='TEST';
+    if(!isTest&&checkout.mode!=='LIVE')return;
+    if(!window.confirm(isTest?'Start a Razorpay TEST payment only? No actual charge or paid entitlement.':`Pay ₹${plan.amount/100} for ${duration} of ${plan.name} automation? One-time payment, no automatic renewal. Employer submission availability and consent rules apply; no job guarantee.`))return;
+    setCheckingOut(true);setCheckoutNotice('');
+    try{
+      const Razorpay=await loadCheckout();
+      const order=await paymentsApi.createSession({planId:plan.id,provider:'RAZORPAY',billingPeriod:plan.billingPeriod,successUrl:window.location.href,cancelUrl:window.location.href});
+      if(order.testMode!==isTest||!(isTest?/^rzp_test_[A-Za-z0-9]+$/:/^rzp_live_[A-Za-z0-9]+$/).test(order.keyId)||order.billingPeriod!==plan.billingPeriod||order.amount!==plan.amount||order.currency!=='INR'||!/^order_[A-Za-z0-9]+$/.test(order.orderId))throw new Error('Checkout configuration mismatch.');
+      const widget=new Razorpay({key:order.keyId,amount:order.amount,currency:'INR',name:isTest?'ApplyOne test checkout':'ApplyOne',description:plan.name+(isTest?' — test only':' — '+duration+', no auto-renew'),order_id:order.orderId,
+        handler:async(result:RazorpayResult)=>{
+          try{const verification=await paymentsApi.verifyRazorpay(result);
+            if(verification.status!==(isTest?'TEST_CAPTURED':'SUCCESS')||verification.testMode!==isTest)throw new Error('Capture not confirmed.');
+            setCheckoutNotice(isTest?'Test capture verified. No real charge or paid entitlement.':`Payment verified. Your ${duration} of paid access is ready; open automation to set preferences and authorize the agent.`);await refresh();
+          }catch(e){setCheckoutNotice((e as Error).message+' Refresh payment records to check status.');}finally{setCheckingOut(false)}
+        },
+        modal:{ondismiss:()=>{setCheckingOut(false);setCheckoutNotice('Checkout closed. No payment confirmed. Refresh records to check status.')}}});
+      widget.on('payment.failed',()=>{setCheckingOut(false);setCheckoutNotice('Payment failed. No payment confirmed.');});
+      widget.open();
+    }catch(e){setCheckoutNotice((e as Error).message);setCheckingOut(false);}
+  };
+  const active=entitlement?.allowed===true,activeDay=entitlement?.billingPeriod==='DAY';
+  const selectPeriod=(value:'day'|'month')=>{const next=new URLSearchParams(params);next.set('period',value);setParams(next);};
+  const usage=agent?.workflow?.usage;
+  return <div className="space-y-6 max-w-5xl mx-auto text-left">
+   <header><p className="text-xs font-bold uppercase tracking-widest text-primary">Try it without a monthly commitment</p><h1 className="text-3xl md:text-4xl font-extrabold mt-1">Your automation plans</h1><p className="text-sm text-text-secondary-light dark:text-text-secondary-dark mt-2">Start with 24 hours, see actual matches and application activity, then choose whether to continue. Manual applications and account access stay free.</p></header>
+   <Card className="p-5 space-y-3 border-primary/30"><h2 className="text-lg font-bold">Your access & results</h2><p role="status" className="text-sm">{busy?'Checking subscription…':active?`Active ${activeDay?'24-hour pass':'30-day plan'} · ${entitlement?.planSlug}`:entitlement?.reason==='PAID_SUBSCRIPTION_REQUIRED'?'No active paid access. Choose a pass or plan below.':'Access could not be verified.'}</p>{active&&entitlement?.expiresAt&&<p className="text-sm font-semibold">Ends {new Date(entitlement.expiresAt).toLocaleString()} · no automatic charge</p>}{active&&agent&&usage&&<div className="grid sm:grid-cols-3 gap-3">{[[activeDay?'Prepared this pass':'Prepared today',agent.todayPrepared],[activeDay?'Verified this pass':'Verified this month',usage.monthlyVerified],[activeDay?'Attempts remaining this pass':'Attempts remaining this month',Math.max(0,usage.monthlyLimit-usage.monthlyAttempted-usage.monthlyReserved)]].map(([label,v])=><div className="rounded-xl border p-3" key={String(label)}><p className="text-xs">{label}</p><p className="font-extrabold text-2xl">{v}</p></div>)}</div>}{agent?.lastDayPass&&!activeDay&&<div className="rounded-xl bg-bg-alt-light dark:bg-bg-alt-dark border p-4 space-y-2"><h3 className="font-bold">Your last 24-hour pass results</h3><p className="text-xs">{agent.lastDayPass.status} · {new Date(agent.lastDayPass.startsAt).toLocaleString()} – {new Date(agent.lastDayPass.expiresAt).toLocaleString()}</p><div className="grid grid-cols-3 gap-3 text-sm">{[["Prepared",agent.lastDayPass.prepared],["Attempts",agent.lastDayPass.attempted],["Verified submissions",agent.lastDayPass.verified]].map(([label,value])=><div key={String(label)}><p className="text-xs">{label}</p><p className="text-xl font-bold">{value}</p></div>)}</div><p className="text-xs">From your actual agent and employer receipt records, not estimated results.</p></div>}{subscription&&!active&&subscription.expiresAt&&<p className="text-sm">Last recorded plan: {subscription.plan?.name||'Automation'} · ended {formatDate(subscription.expiresAt)}. Your existing application history remains available.</p>}<div className="flex flex-wrap gap-3"><Link to={ROUTES.AUTOMATION} className="rounded-lg bg-primary px-4 py-3 font-bold text-white text-sm">{active?'Open your agent & results':'View agent history and results'}</Link><Link to={ROUTES.MANUAL_APPLY} className="rounded-lg border px-4 py-3 font-semibold text-sm">Browse jobs free</Link>{active&&<Button variant="outline" onClick={cancel} disabled={busy}>Cancel access</Button>}</div><p className="text-xs">Prepared applications, attempted submissions and verified employer receipts are distinct. No guaranteed placement or interview.</p></Card>
+   <section className="space-y-4"><div className="flex flex-wrap items-center gap-2"><Button variant={isDay?'primary':'outline'} onClick={()=>selectPeriod('day')}>24-hour pass</Button><Button variant={isDay?'outline':'primary'} onClick={()=>selectPeriod('month')}>30-day plan</Button></div><p className="text-sm">{isDay?'One payment. Exactly 24 hours from verified payment. A small pass to evaluate real results.':'Save compared with buying a pass every day. One payment covers 30 days, with no automatic renewal.'}</p>
+   {!checkout?.enabled&&!busy&&<p role="status" className="rounded-lg border p-3 text-sm">{checkout?.reason||'Secure checkout is not available yet. No payment will be taken.'}</p>}
+   {active&&<p className="text-sm font-semibold">Your current plan is active. Use the time you already paid for; buy another only after expiry.</p>}
+   <div className="grid md:grid-cols-3 gap-4">{previewTiers.map(tier=>{const option=checkout?.plans.find(p=>p.name.toLowerCase()===tier.name.toLowerCase()&&p.billingPeriod===period);return <Card key={tier.id} className={'p-5 space-y-3 '+(selected?.id===tier.id?'border-primary ring-1 ring-primary/40':'')}><h3 className="font-bold text-xl">{tier.name}</h3><div><span className="text-3xl font-extrabold">₹{isDay?tier.dayPrice:tier.monthlyPrice}</span><span className="text-sm"> / {isDay?'24 hours':'30 days'}</span></div>{!isDay&&<p className="text-xs text-primary">Approx. ₹{dailyCost(tier.monthlyPrice)} per day</p>}<ul className="text-sm space-y-2"><li>✓ Up to {tier.dailyMatches} matches {isDay?'per pass':'per day'}</li><li>✓ Up to {isDay?tier.dayAttempts:tier.monthlyApplications} application attempts {isDay?'per pass':'per month'}</li><li>✓ Duplicate protection and actual activity history</li><li>✓ Explicit consent for supported applications</li></ul><Button className="w-full" disabled={busy||checkingOut||!checkout?.enabled||!option||active} onClick={()=>option&&startCheckout(option)}>{checkout?.mode==='TEST'?'Test checkout':isDay?'Buy 24-hour pass':'Buy 30-day plan'}</Button></Card>})}</div></section>
+   {checkoutNotice&&<p role="status" className="rounded-lg border p-3 text-sm">{checkoutNotice}</p>}
+   <Card className="p-5 space-y-2"><h2 className="font-bold">Continue only if it is useful to you</h2><p className="text-sm">A day pass never creates a recurring mandate. Auto-pay requires a separate, supported Razorpay authorization with the amount, schedule and cancellation terms shown before approval. Auto-pay is not yet available; renew manually when your paid access expires.</p></Card>
+   <Card className="p-5 space-y-3"><div className="flex justify-between items-center"><h2 className="font-bold">Payment records</h2><Button variant="outline" onClick={refresh} disabled={busy}>Refresh</Button></div>{error&&<p role="alert" className="text-red-600 text-sm">{error}</p>}{busy?<p role="status" className="text-sm">Loading records…</p>:payments.length===0?<p className="text-sm">No payment records found.</p>:<div className="divide-y divide-border-light dark:divide-border-dark">{payments.map((p,i)=><div key={p.id||p._id||i} className="flex justify-between gap-2 p-3 text-sm"><span>{p.plan?.name||'Historical payment'} · {p.billingPeriod==='DAY'?'24-hour pass':'30-day plan'} · {formatDate(p.paidAt||p.createdAt)}</span><span>{p.currency||'INR'} {p.amount} · {p.testMode?'TEST — ':''}{p.status}</span></div>)}</div>}</Card>
+  </div>;
+}

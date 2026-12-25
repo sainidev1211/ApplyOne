@@ -7,27 +7,27 @@ const faqs = [
   {
     question: 'How does ApplyOne automate my job search?',
     answer:
-      'ApplyOne acts as your dedicated career assistant. Once you build your profile and define your preferences, our AI engine automatically finds relevant roles, optimizes your resume for Applicant Tracking Systems (ATS), and submits your application on your behalf. This saves you hundreds of hours of manual work.',
+      'With an active verified paid subscription, confirm your target roles and skills, enable the agent and review matching jobs. The queue prepares applications. You approve authorized submissions or complete the employer form yourself.',
   },
   {
     question: 'How do you optimize my resume for each job?',
     answer:
-      'Our AI analyzes the specific job description and automatically tailors your resume to highlight the most relevant skills and experiences. We ensure your resume uses the right keywords and formatting to maximize your chances of passing automated ATS screenings.',
+      'The ATS evaluator suggests improvements based on your saved resume and optional job description. A suggested score is not a verified employer ATS result.',
   },
   {
     question: 'Do I have control over where my applications are sent?',
     answer:
-      'Absolutely. You set strict parameters regarding industry, location, minimum salary, and employment type. Our system only targets positions that match your exact criteria. You can review all dispatched applications in your dashboard.',
+      'Set target roles, true skills, locations, employment type and work mode. Choose a daily preparation limit and review eligibility for each job before approving submission.',
   },
   {
     question: 'Is my personal data secure?',
     answer:
-      'Yes, we take data privacy very seriously. We use enterprise-grade encryption to protect your professional profile, resumes, and contact details. We only share your information with employers when submitting an application on your behalf.',
+      'Your user account and optional private Drive archive are access restricted. Drive storage requires separate opt-in, can be revoked, and does not authorize an employer submission. Your profile is sent to an employer only after specific approval.',
   },
   {
     question: 'What happens after an application is submitted?',
     answer:
-      'Once we submit an application, you will see it logged in your dashboard. If an employer reaches out for an interview, they will contact you directly via the email or phone number provided on your resume. We handle the top-of-funnel work so you can focus on interviewing.',
+      'The dashboard shows company, position, date and status. Only confirmed employer API responses count as verified; self-reported and uncertain attempts are kept separate.',
   },
 ];
 

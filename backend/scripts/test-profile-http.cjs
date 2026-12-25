@@ -1,0 +1,38 @@
+'use strict';
+const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+const {PDFDocument,StandardFonts}=require('../../node_modules/pdf-lib');
+if(process.env.APPLYONE_CONTROLLED_WORKFLOW_TEST!=='true')throw Error('Explicit fixture run required');
+const base='http://127.0.0.1:3003/api/v1';
+(async()=>{
+ const pdf=await PDFDocument.create();const page=pdf.addPage(),font=await pdf.embedFont(StandardFonts.Helvetica);page.drawText('Controlled educational fixture resume; React and JavaScript.',{x:25,y:650,font});
+ const make=async name=>{const form=new FormData();const password='FixtureA1'+randomUUID(),email=randomUUID()+'@example.test';for(const [k,v] of Object.entries({email,fullName:name,password,confirmPassword:password,phone:'0000000000',accountType:'STUDENT',employmentTypes:'INTERNSHIP'}))form.set(k,v);form.set('resume',new Blob([await pdf.save()],{type:'application/pdf'}),'fixture.pdf');const res=await fetch(base+'/auth/signup',{method:'POST',body:form});assert.equal(res.status,201,await res.clone().text());return (await res.json()).data;};
+ const one=await make('Fixture One'),two=await make('Fixture Two');
+ const call=async(token,path,method='GET',body)=>{const r=await fetch(base+path,{method,headers:{Authorization:'Bearer '+token,...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:(await r.json()).data};};
+ const fields={education:'Controlled B.E. education',qualifications:'Fixture certification',skills:['React','JavaScript','React'],experienceYears:1.5,currentCompany:'Fixture company',currentPosition:'Fixture intern',country:'India',city:'Test city',noticePeriodDays:14,workAuthorization:'India fixture authorization'};
+ assert.equal((await call(one.accessToken,'/users/profile','PATCH',fields)).status,200);
+ const profile=(await call(one.accessToken,'/users/profile')).data;for(const [k,v] of Object.entries(fields))assert.deepEqual(profile[k],k==='skills'?['React','JavaScript']:v);
+ assert.ok(!('passwordHash' in profile)&&!('googleId' in profile)&&!('adminNotes' in profile));
+ assert.equal((await call(two.accessToken,'/users/profile')).data.education,undefined);
+ const prefs={preferredIndustries:['Software'],minimumSalary:25000,visaSponsorshipNeeded:null};
+ assert.ok([200,201].includes((await call(one.accessToken,'/users/preferences','PATCH',prefs)).status));
+ const saved=(await call(one.accessToken,'/users/preferences')).data;assert.equal(saved.minimumSalary,25000);assert.deepEqual(saved.preferredIndustries,['Software']);assert.equal(saved.visaSponsorshipNeeded,null);
+ assert.equal((await call(one.accessToken,'/users/profile','PATCH',{experienceYears:-2})).status,400);
+ assert.equal((await call(one.accessToken,'/agent/admin/overview')).status,403);
+ const ownReport=await call(one.accessToken,'/agent/report');assert.equal(ownReport.status,200);
+ const otherReport=await call(two.accessToken,'/agent/report');assert.equal(otherReport.status,200);
+ assert.notEqual(ownReport.data.userId,otherReport.data.userId);
+ assert.equal((await call(one.accessToken,'/agent/admin/accounts/'+otherReport.data.userId+'/report')).status,403);
+ assert.equal((await call(two.accessToken,'/agent/admin/accounts/'+ownReport.data.userId+'/reconcile','POST',{})).status,403);
+ assert.equal((await call(one.accessToken,'/agent/background-consent','POST',{enabled:true,confirmed:true,noticeVersion:'basic-greenhouse-v1',firstName:'Fixture',lastName:'One'})).status,403);
+ assert.equal((await call(one.accessToken,'/operational-sheets/admin/status')).status,403);
+ const sheet=(await call(one.accessToken,'/operational-sheets/consent')).data;assert.equal(sheet.configured,false);assert.equal(sheet.enabled,false);
+ assert.equal((await call(one.accessToken,'/operational-sheets/consent','POST',{enabled:true,noticeVersion:'wrong'})).status,400);
+ assert.ok([200,201].includes((await call(one.accessToken,'/operational-sheets/consent','POST',{enabled:true,noticeVersion:sheet.noticeVersion})).status));
+ assert.equal((await call(one.accessToken,'/operational-sheets/consent')).data.enabled,true);
+ assert.equal((await call(two.accessToken,'/operational-sheets/consent')).data.enabled,false);
+ assert.ok([200,201].includes((await call(one.accessToken,'/operational-sheets/consent','POST',{enabled:false})).status));
+ assert.equal((await call(one.accessToken,'/operational-sheets/consent')).data.enabled,false);
+
+ assert.equal((await call(two.accessToken,'/agent')).data.entitlement.allowed,false);
+ console.log('PASS actual HTTP signup, private profile persistence, validated education/skills/work facts, preferences, no cross-account profile data, candidate admin route denied, free user paid gate. No external identity/email/social login.');
+})().catch(e=>{console.error(e.stack||e.message);process.exitCode=1});

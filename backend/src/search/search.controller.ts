@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Query, Param, UseGuards, Request } from '@nestjs/common';
 import {
   ApiTags,
   ApiOperation,
@@ -22,6 +22,14 @@ export class SearchController {
     const userId = req.user?.id;
     return this.searchService.searchJobs(userId, query);
   }
+
+  @Get('live')
+  live(@Query('q') query = '', @Query('location') location = '', @Query('type') type = '', @Query('page') page = '1', @Query('company') company = '', @Query('domain') domain = '', @Query('mode') mode = '') {
+    return this.searchService.liveJobs(query, location, type, page, company, domain, mode);
+  }
+
+  @Get('live/:id')
+  liveDetail(@Param('id') id:string) { return this.searchService.liveDetail(id); }
 
   @Get('autocomplete')
   @ApiOperation({ summary: 'Get autocomplete suggestions' })

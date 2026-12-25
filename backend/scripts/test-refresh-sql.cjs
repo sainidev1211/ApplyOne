@@ -1,0 +1,34 @@
+'use strict';
+// Actual SQL + controlled localhost board receiver. No employer or applicant data.
+const http=require('node:http'),assert=require('node:assert/strict');
+const {PrismaClient}=require('@prisma/client'),{PrismaPg}=require('@prisma/adapter-pg');
+const {JobImportService,REFRESH_MS}=require('../dist/src/job-import/job-import.service.js');
+const {fetchBoard}=require('../dist/src/job-import/provider-core.js');
+const {SearchService}=require('../dist/src/search/search.service.js');
+const connectionString=process.env.DATABASE_URL;
+if(connectionString!=='postgresql://postgres@127.0.0.1:55432/postgres?connection_limit=1')throw Error('Dedicated isolated SQL only');
+const p=new PrismaClient({adapter:new PrismaPg({connectionString,max:1})});
+const jobs=[{id:'11111111-1111-4111-8111-111111111111',text:'Engineering Intern',descriptionPlain:'React JavaScript',categories:{location:'India',commitment:'Internship'},workplaceType:'remote',applyUrl:'https://jobs.lever.co/controlled-receiver/11111111-1111-4111-8111-111111111111/apply'},{id:'22222222-2222-4222-8222-222222222222',text:'Data Intern',descriptionPlain:'Python SQL',categories:{location:'India',commitment:'Internship'},workplaceType:'hybrid',applyUrl:'https://jobs.lever.co/controlled-receiver/22222222-2222-4222-8222-222222222222/apply'}];
+let snapshot=[...jobs],error=false,reads=0,port;
+const receiver=http.createServer((req,res)=>{assert.equal(req.method,'GET');assert.equal(req.url,'/postings');assert.equal(req.headers.authorization,undefined);reads++;res.writeHead(error?503:200,{'Content-Type':'application/json'});res.end(JSON.stringify(snapshot))});
+(async()=>{
+ await new Promise(resolve=>receiver.listen(0,'127.0.0.1',resolve));port=receiver.address().port;
+ await p.$connect();const company=await p.company.create({data:{name:'Controlled Local SQL Test Company',industry:'Controlled test domain'}});
+ let clock=new Date(Date.now()-25*60*60*1000);
+ const service=new JobImportService(p,(provider,boardUrl,companyId)=>fetchBoard(provider,boardUrl,companyId,(url,opt)=>{assert.equal(url,'https://api.lever.co/v0/postings/controlled-receiver?mode=json');return fetch('http://127.0.0.1:'+port+'/postings',opt)}),()=>new Date(clock));
+ const source=await service.createSource({companyId:company.id,provider:'LEVER',boardUrl:'https://jobs.lever.co/controlled-receiver'});
+ const r=await service.importJobs(source.id);assert.equal(r.status,'SUCCESS');assert.equal(r.jobsAdded,2);assert.equal(reads,1);
+ const ids=(await p.job.findMany({where:{importSourceId:source.id},select:{id:true}})).map(j=>j.id).sort();
+ const duplicate=await service.importJobs(source.id);assert.equal(duplicate.status,'SKIPPED');assert.equal(reads,1);
+ clock=new Date(clock.getTime()+REFRESH_MS+1000);snapshot=[jobs[0]];await service.runDueSources();
+ let rows=await p.job.findMany({where:{importSourceId:source.id}});assert.equal(rows.length,2);assert.equal(rows.find(j=>j.title==='Data Intern').status,'CLOSED');
+ clock=new Date(clock.getTime()+REFRESH_MS+1000);snapshot=[...jobs];await service.runDueSources();
+ rows=await p.job.findMany({where:{importSourceId:source.id}});assert.deepEqual(rows.map(j=>j.id).sort(),ids);assert.equal(rows.filter(j=>j.status==='ACTIVE').length,2);
+ clock=new Date(clock.getTime()+REFRESH_MS+1000);error=true;await service.runDueSources();
+ rows=await p.job.findMany({where:{importSourceId:source.id}});assert.equal(rows.filter(j=>j.status==='ACTIVE').length,2);
+ const status=await p.jobImportSource.findUnique({where:{id:source.id}});assert.equal(status.lastStatus,'FAILED');assert.equal(status.failureCount,1);assert.ok(status.nextRunAt>clock);
+ const search=new SearchService(p);const result=await search.liveJobs('Engineering','India','INTERNSHIP','1','Controlled Local SQL','Controlled test domain','REMOTE');
+ assert.equal(result.total,1);assert.equal(result.items[0].title,'Engineering Intern');assert.equal(result.freshness.failedCount,1);
+ const unsupported=await search.liveJobs('Unknown Interstellar','','','1');assert.equal(unsupported.total,0);
+ console.log('PASS actual local HTTP receiver and PGlite/Prisma source refresh: complete fetch, cooldown, dedup, close/reopen stable identity, failure preserves rows, backoff, freshness/error and domain/location/mode filters. No external requests.');
+})().catch(e=>{console.error(e.message);process.exitCode=1;}).finally(async()=>{await p.$disconnect();receiver.closeAllConnections();receiver.close();});

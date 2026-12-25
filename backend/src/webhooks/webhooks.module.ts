@@ -1,6 +1,7 @@
 import { PrismaService } from '../database/prisma.service.js';
 import { Module } from '@nestjs/common';
 import { WebhooksController } from './webhooks.controller.js';
+import { RazorpayProvider } from '../payments/providers/razorpay.provider.js';
 import { WebhooksService } from './webhooks.service.js';
 
 import { MongooseModule } from '@nestjs/mongoose';
@@ -19,6 +20,6 @@ import { CreditsModule } from '../credits/credits.module.js';
     CreditsModule,
   ],
   controllers: [WebhooksController],
-  providers: [PrismaService, WebhooksService],
+  providers: [PrismaService, WebhooksService, RazorpayProvider],
 })
 export class WebhooksModule {}

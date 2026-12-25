@@ -9,10 +9,11 @@ import {
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AtsService, AtsCheckDto } from './ats.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { ProtectedAdminUserDashboardGuard } from '../auth/guards/protected-admin-user-dashboard.guard.js';
 
 @ApiTags('ATS')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, ProtectedAdminUserDashboardGuard)
 @Controller('ats')
 export class AtsController {
   constructor(private readonly atsService: AtsService) {}

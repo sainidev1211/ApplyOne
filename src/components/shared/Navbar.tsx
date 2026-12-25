@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { Bell } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '@/design-system/ThemeProvider';
@@ -34,30 +35,8 @@ export function Navbar() {
     };
   }, [dropdownOpen, notificationsOpen]);
   
-  // Mock notifications array for landing page navbar
-  const [mockNotifications, setMockNotifications] = useState([
-    {
-      id: '1',
-      title: 'Welcome to ApplyOne!',
-      description: 'Your startup frontend foundation database synchronization is configured cleanly.',
-      time: '2m ago',
-      unread: true,
-    },
-    {
-      id: '2',
-      title: 'Resume Parse Complete',
-      description: 'Resume structure parsed successfully. ATS suitability score checks finished at 92%.',
-      time: '1h ago',
-      unread: true,
-    },
-    {
-      id: '3',
-      title: 'Theme Config Sync',
-      description: 'Local storage settings synchronized with your preference for light/dark templates.',
-      time: '3h ago',
-      unread: false,
-    },
-  ]);
+  // Never display fabricated applicant activity.
+  const [mockNotifications, setMockNotifications] = useState<Array<{id:string;title:string;description:string;time:string;unread:boolean}>>([]);
 
   const unreadCount = mockNotifications.filter((n) => n.unread).length;
 
@@ -121,7 +100,7 @@ export function Navbar() {
                   className="p-2 rounded-lg border border-border-light text-text-secondary-light cursor-pointer hover:bg-slate-50 transition-colors relative"
                   aria-label="Toggle notifications menu"
                 >
-                  🔔
+                  <Bell size={18} aria-hidden="true"/>
                   {unreadCount > 0 && (
                     <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white animate-pulse" />
                   )}

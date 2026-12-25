@@ -36,7 +36,7 @@ export function AboutUs() {
               Why We Started ApplyOne
             </h3>
             <p className="text-sm text-text-secondary-light leading-relaxed">
-              Applying for jobs is broken. Candidates spend hours copy-pasting the same profile fields into hundreds of company-specific portals. This administrative burden dilutes focus and delays critical career starts. We built ApplyOne to automate the pipeline completely.
+              Applying for jobs is broken. Candidates spend hours copy-pasting the same profile fields into hundreds of company-specific portals. This administrative burden dilutes focus and delays critical career starts. We built ApplyOne to reduce repetitive preparation while keeping candidates in control.
             </p>
           </motion.div>
 
@@ -51,7 +51,7 @@ export function AboutUs() {
               Focus on What Matters
             </h3>
             <p className="text-sm text-text-secondary-light leading-relaxed">
-              By removing manual form-filling, we return thousands of hours of study and prep time back to candidates. Students, freshers, and professionals can direct their focus towards learning core skills, refining technical projects, and preparing for live interview panels.
+              By organizing profiles, matches and application records, we help reduce repetitive work. Students, freshers, and professionals can direct their focus towards learning core skills, refining technical projects, and preparing for live interview panels.
             </p>
           </motion.div>
         </div>
@@ -68,7 +68,7 @@ export function AboutUs() {
             Join the automated hiring revolution.
           </h3>
           <p className="text-sm text-text-secondary-light max-w-xl mx-auto">
-            Our systems sync your target criteria, credentials, and resume formatting, applying to new matches matching your profile guidelines automatically.
+            Our agent prepares relevant applications using your confirmed preferences. Supported employer submissions require verified access and your explicit consent; other forms remain manual.
           </p>
         </motion.div>
       </Container>

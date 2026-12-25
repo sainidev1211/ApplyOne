@@ -2,13 +2,16 @@ import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { getStoredSession } from '@/services/authClient';
+import {Link,useLocation} from 'react-router-dom';
+import {useAuthStore} from '@/store/authStore';
+import {planAssistantApi,type ServiceAccess,type ServiceAction} from '@/services/api/apiClient';
 
 interface Message {
   id: string;
   sender: 'user' | 'ai';
   text: string;
   timestamp: Date;
+  actions?:ServiceAction[];
 }
 
 // Custom vector Robot logo component
@@ -40,99 +43,40 @@ function RobotIcon({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 export function AIChatbox() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: 'welcome',
-      sender: 'ai',
-      text: 'Hi! I am the ApplyOne AI Assistant. Ask me anything about optimizing your resume, ATS matching scores, or managing your automated application dispatch campaign!',
-      timestamp: new Date(),
-    },
-  ]);
-  const [inputValue, setInputValue] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
-
-  // Auto scroll to bottom of the chat panel on new messages
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  useEffect(() => {
-    if (isOpen) {
-      scrollToBottom();
-    }
-  }, [messages, isOpen, isTyping]);
-
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputValue.trim()) return;
-
-    const userText = inputValue.trim();
-    const userMessage: Message = {
-      id: `user-${Date.now()}`,
-      sender: 'user',
-      text: userText,
-      timestamp: new Date(),
-    };
-
-    const newMessages = [...messages, userMessage];
-    setMessages(newMessages);
-    setInputValue('');
-    setIsTyping(true);
-
+  const user=useAuthStore(s=>s.user), role=useAuthStore(s=>s.profile?.role);
+  const signedIn=!!user&&role?.toUpperCase()!=='ADMIN',userKey=signedIn?user!.id:'guest';
+  const route=useLocation();
+  const [isOpen,setIsOpen]=useState(false);
+  const welcome=():Message=>({id:'welcome',sender:'ai',text:'Hi! I’m your ApplyOne assistant. Ask what your plan includes, compare prices, browse jobs, or get résumé and application guidance.',timestamp:new Date()});
+  const [messages,setMessages]=useState<Message[]>(()=>[welcome()]);
+  const [inputValue,setInputValue]=useState('');
+  const [isTyping,setIsTyping]=useState(false);
+  const [access,setAccess]=useState<ServiceAccess|null>(null);
+  const [accessError,setAccessError]=useState(false);
+  const messagesEndRef=useRef<HTMLDivElement|null>(null),generation=useRef(0),inflight=useRef(false);
+  useEffect(()=>{generation.current++;inflight.current=false;setMessages([welcome()]);setAccess(null);setInputValue('');setIsTyping(false);setAccessError(false);},[userKey]);
+  useEffect(()=>{
+    if(!isOpen)return;
+    const g=generation.current;setAccessError(false);
+    planAssistantApi.access(signedIn).then(value=>{if(g===generation.current)setAccess(value);}).catch(()=>{if(g===generation.current){setAccess(null);setAccessError(true);}});
+  },[isOpen,userKey,signedIn,route.pathname]);
+  useEffect(()=>{if(isOpen)messagesEndRef.current?.scrollIntoView({behavior:'smooth'});},[messages,isOpen,isTyping]);
+  const send=async(value:string)=>{
+    const content=value.trim().slice(0,1200);if(!content||inflight.current)return;
+    const g=generation.current;inflight.current=true;setIsTyping(true);setInputValue('');
+    setMessages(prev=>[...prev,{id:'user-'+Date.now(),sender:'user',text:content,timestamp:new Date()}]);
     try {
-      // Map messages to Groq format: { role: 'user' | 'assistant', content: '...' }
-      const profile = getStoredSession()?.user;
-      const profileContext = profile
-        ? `Current user context: name=${profile.fullName}; account type=${profile.accountType}; professional bio=${profile.bio || 'not provided'}; LinkedIn=${profile.linkedinUrl || 'not provided'}; GitHub=${profile.githubUrl || 'not provided'}. Use this only to personalize career-related answers; never reveal private account data unnecessarily.`
-        : '';
-      const groqMessages = [
-        ...(profileContext ? [{ role: 'system', content: profileContext }] : []),
-        ...newMessages.map((m) => ({
-        role: m.sender === 'user' ? 'user' : 'assistant',
-        content: m.text,
-        })),
-      ];
-
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/v1/chat/public`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ messages: groqMessages }),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to get response');
-      }
-
-      const data = await response.json();
-      
-      // The backend uses a global ResponseInterceptor that wraps responses in { success: true, data: { ... } }
-      const actualContent = data.data?.content || data.content;
-
-      const aiMessage: Message = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: actualContent || 'I encountered an issue processing your request.',
-        timestamp: new Date(),
-      };
-
-      setMessages((prev) => [...prev, aiMessage]);
-    } catch (error) {
-      console.error('Chat error:', error);
-      const errorMessage: Message = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: 'Sorry, I am having trouble connecting to my AI core right now. Please try again later.',
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, errorMessage]);
-    } finally {
-      setIsTyping(false);
-    }
+      const reply=await planAssistantApi.reply(signedIn,content);
+      if(g!==generation.current)return;
+      setMessages(prev=>[...prev,{id:'assistant-'+Date.now(),sender:'ai',text:reply.content,actions:reply.actions,timestamp:new Date()}]);
+      const refreshed=await planAssistantApi.access(signedIn).catch(()=>null);
+      if(g===generation.current)setAccess(refreshed);
+    }catch{
+      if(g===generation.current)setMessages(prev=>[...prev,{id:'error-'+Date.now(),sender:'ai',text:'I could not verify the current service information. Please try again. No action or application was submitted.',timestamp:new Date()}]);
+    }finally{if(g===generation.current){inflight.current=false;setIsTyping(false);}}
   };
+  const handleSend=(e:React.FormEvent)=>{e.preventDefault();void send(inputValue);};
+  if(role?.toUpperCase()==='ADMIN'||/^\/(portal-access|admin)(?:\/|$)/.test(route.pathname))return null;
 
   return (
     <div className="fixed bottom-6 right-6 z-50 text-left">
@@ -166,7 +110,7 @@ export function AIChatbox() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 30, scale: 0.9 }}
             transition={{ type: 'spring', stiffness: 260, damping: 20 }}
-            className="absolute bottom-18 right-0 w-[340px] sm:w-[380px] h-[480px] flex"
+            className="absolute bottom-18 right-0 w-[min(340px,calc(100vw-3rem))] sm:w-[380px] h-[min(560px,75vh)] flex"
           >
             <Card className="flex flex-col h-full w-full border border-border-light dark:border-border-dark bg-white dark:bg-card-dark shadow-2xl rounded-2xl overflow-hidden">
               
@@ -177,10 +121,10 @@ export function AIChatbox() {
                     <RobotIcon className="h-4.5 w-4.5" />
                   </div>
                   <div className="text-left">
-                    <h3 className="font-bold text-sm">ApplyOne AI Core</h3>
+                    <h3 className="font-bold text-sm">ApplyOne Assistant</h3>
                     <span className="text-[10px] text-blue-100 flex items-center gap-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" />
-                      Online
+                      <span className="h-1.5 w-1.5 rounded-full bg-blue-200" />
+                      {access?.plan||(accessError?"Access unverified":signedIn?"Checking plan":"Guest")} {access?.paid&&access.billingPeriod==="DAY"?" · 24-hour pass":""}
                     </span>
                   </div>
                 </div>
@@ -192,6 +136,10 @@ export function AIChatbox() {
                 </button>
               </div>
 
+              <div className="px-3 py-2 border-b text-xs space-y-2">
+                {access?.limits&&<p>{access.limits.matches} matches / {access.limits.matchPeriod} · {access.limits.attempts} attempts / {access.limits.attemptPeriod}</p>}
+                <div className="flex flex-wrap gap-1.5">{['What can I use?', 'Compare plans', signedIn?'My results':'Find jobs',signedIn?'Automation status':'How does automation work?'].map(q=><button key={q} type="button" disabled={isTyping} onClick={()=>void send(q)} className="text-primary border rounded-lg px-2 py-1 text-[11px]">{q}</button>)}</div>
+              </div>
               {/* Chat Messages Feed with Avatars */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50/50 dark:bg-bg-dark/40">
                 {messages.map((msg) => (
@@ -211,7 +159,7 @@ export function AIChatbox() {
                           : 'bg-white dark:bg-slate-800 text-text-primary-light dark:text-text-primary-dark border border-border-light dark:border-border-dark/60 rounded-bl-none'
                       }`}
                     >
-                      {msg.text}
+                      <p className="whitespace-pre-wrap break-words">{msg.text}</p>{msg.actions&&msg.actions.length>0&&<div className="flex flex-col gap-1 mt-2">{msg.actions.map(action=><Link key={action.key} to={action.path} onClick={()=>setIsOpen(false)} className="text-primary underline font-semibold">{action.label} →</Link>)}</div>}
                     </div>
                   </div>
                 ))}
@@ -241,14 +189,14 @@ export function AIChatbox() {
                   type="text"
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
-                  placeholder="Ask a question..."
+                  placeholder="Ask about your plan or jobs..." maxLength={1200}
                   className="flex-1 min-w-0 h-9 px-3.5 border border-border-light dark:border-border-dark/80 bg-slate-50 dark:bg-bg-dark/40 text-xs rounded-xl focus:outline-none focus:ring-1 focus:ring-primary dark:focus:ring-blue-500 text-text-primary-light dark:text-text-primary-dark"
                 />
                 <Button
                   type="submit"
                   variant="primary"
                   className="h-9 px-3.5 rounded-xl text-xs font-semibold shrink-0"
-                  disabled={!inputValue.trim()}
+                  disabled={!inputValue.trim()||isTyping}
                 >
                   Send
                 </Button>

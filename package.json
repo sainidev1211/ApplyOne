@@ -6,9 +6,14 @@
   "scripts": {
     "dev": "vite",
     "generate:sitemap": "node --experimental-strip-types scripts/generate-sitemap.ts",
-    "build": "npm run generate:sitemap && tsc -b && vite build",
+    "build": "npm run generate:sitemap && tsc -b && vite build && node --experimental-strip-types scripts/prerender-automation-guide.mjs dist",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:pricing": "node --test scripts/pricing.test.mjs",
+    "preview:local": "npm run build && node scripts/preview-fixture.cjs",
+    "build:local-real": "npm run generate:sitemap && tsc -b && VITE_LOCAL_PORTALS=true VITE_API_URL=http://localhost:3002 vite build --outDir dist-real && node --experimental-strip-types scripts/prerender-automation-guide.mjs dist-real",
+    "serve:local-real": "node scripts/serve-local-real.cjs",
+    "test:browser-assist": "node --test browser-assist/core.test.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

@@ -57,12 +57,12 @@ export default function TermsOfService() {
                 3. Subscriptions, Pricing, and Credits
               </h2>
               <p className="text-sm md:text-base text-text-secondary-light leading-relaxed">
-                Some features of the Service are billed on a subscription basis (Starter, Professional, or Premium plans). Subscriptions are billed in advance on a recurring monthly basis.
+                The candidate workspace is available without checkout. Professional, Premium and Elite automation plans are offered for 30 days when secure checkout is available. A verified captured payment is required for paid access; there is no automatic renewal. Existing subscription and payment records remain available.
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-sm md:text-base text-text-secondary-light">
-                <li><strong>Credits:</strong> Matching and dispatch credits are allocated monthly according to your plan tiers and expire at the end of each billing cycle.</li>
-                <li><strong>Cancellations:</strong> You can cancel your subscription at any time. Active benefits continue until the end of the paid period.</li>
-                <li><strong>Refunds:</strong> Except as required by law, subscription payments are non-refundable.</li>
+                <li><strong>Credits:</strong> Preparation allowances are not guarantees of completed applications. Each candidate controls a daily limit.</li>
+                <li><strong>Cancellations:</strong> You can cancel your subscription at any time. Cancellation pauses paid access; free tools and application history remain available.</li>
+                <li><strong>Refunds:</strong> Contact support for a payment issue or refund request. Applicable statutory rights are unaffected.</li>
               </ul>
             </section>
 
@@ -85,7 +85,7 @@ export default function TermsOfService() {
                 5. Limitation of Liability & ATS Shortlisting Disclaimer
               </h2>
               <p className="text-sm md:text-base text-text-secondary-light leading-relaxed font-semibold">
-                ApplyOne matches and dispatches resumes to recruiter portals using automated algorithms. Shortlisting and hiring decisions ultimately depend on the Applicant Tracking System (ATS) score of the candidate's resume and recruiter reviews. ApplyOne does not guarantee interviews, placement guarantees, or employment offers.
+                ApplyOne prepares job matches for review and sends an application only through an authorized employer integration after specific candidate consent. Other forms require personal completion. ATS guidance is an estimate; eligibility and hiring decisions are the employer’s responsibility. ApplyOne does not guarantee interviews, placement guarantees, or employment offers.
               </p>
             </section>
 

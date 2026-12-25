@@ -1,117 +1,34 @@
-import { Injectable, BadRequestException, UnauthorizedException } from '@nestjs/common';
-import crypto from 'crypto';
+import { Injectable, BadRequestException, UnauthorizedException, NotImplementedException } from '@nestjs/common';
 import Razorpay from 'razorpay';
-import {
-  IPaymentProvider,
-  CreatePaymentSessionParams,
-  PaymentSessionResponse,
-  VerifyPaymentParams,
-  RefundPaymentParams,
-} from '../interfaces/payment-provider.interface.js';
+import { IPaymentProvider, CreatePaymentSessionParams, PaymentSessionResponse, VerifyPaymentParams, RefundPaymentParams } from '../interfaces/payment-provider.interface.js';
+import { verifyHmac } from '../test-checkout.js';
+import { gatewayMode } from '../live-checkout.js';
 
 @Injectable()
 export class RazorpayProvider implements IPaymentProvider {
-  private razorpay: any;
-  private keyId: string | undefined;
-  private keySecret: string | undefined;
-
-  constructor() {
-    this.keyId = process.env.RAZORPAY_KEY_ID;
-    this.keySecret = process.env.RAZORPAY_KEY_SECRET;
-    if (!this.keyId || !this.keySecret) {
-      // provider will still be constructed in non-production/dev, but operations will fail with clear errors
-      this.razorpay = null;
-    } else {
-      this.razorpay = new Razorpay({
-        key_id: this.keyId,
-        key_secret: this.keySecret,
-      });
-    }
-  }
-
   private ensureClient() {
-    if (!this.razorpay) throw new UnauthorizedException('Razorpay keys not configured');
-    return this.razorpay;
+    if (!gatewayMode()) throw new UnauthorizedException('Authorized Razorpay checkout is not configured.');
+    return new Razorpay({key_id:process.env.RAZORPAY_KEY_ID!,key_secret:process.env.RAZORPAY_KEY_SECRET!});
   }
-
-  // Create a Razorpay order. `params.amount` is expected in major currency units (e.g. 9.99 INR)
-  async createSession(
-    params: CreatePaymentSessionParams,
-  ): Promise<PaymentSessionResponse> {
-    const client = this.ensureClient();
-
-    const amountNumber = Number(params.amount ?? 0);
-    if (Number.isNaN(amountNumber) || amountNumber <= 0)
-      throw new BadRequestException('Invalid amount');
-
-    // Convert to smallest currency unit (paise)
-    const amountPaise = Math.round(amountNumber * 100);
-    if (amountPaise < 100) throw new BadRequestException('Minimum amount is 100 paise');
-
-    const receipt = `rcpt_${Date.now()}`;
-
-    const order = await client.orders.create({
-      amount: amountPaise,
-      currency: params.currency ?? 'INR',
-      receipt,
-      payment_capture: 1,
-    });
-
-    return {
-      sessionId: order.id,
-      url: '',
-      meta: {
-        order,
-      },
-    } as unknown as PaymentSessionResponse;
+  async createSession(params: CreatePaymentSessionParams): Promise<PaymentSessionResponse> {
+    const amount=Math.round(params.amount*100);
+    if (![1200,1600,2000,29900,39900,49900].includes(amount)||params.currency!=='INR') throw new BadRequestException('Invalid checkout amount');
+    const client=this.ensureClient();
+    const order=await client.orders.create({amount,currency:'INR',receipt:params.receipt!});
+    if (!order.id || Number(order.amount)!==amount || order.currency!=='INR') throw new BadRequestException('Gateway order mismatch');
+    return {sessionId:order.id,url:''};
   }
-
-  // Standalone order creation used by public endpoints (amount in rupees)
-  async createOrderPublic(amount: number, currency = 'INR', receipt?: string) {
-    const client = this.ensureClient();
-    const amountNumber = Number(amount);
-    if (Number.isNaN(amountNumber) || amountNumber <= 0)
-      throw new BadRequestException('Invalid amount');
-    const amountPaise = Math.round(amountNumber * 100);
-    if (amountPaise < 100) throw new BadRequestException('Minimum amount is 100 paise');
-    const order = await client.orders.create({
-      amount: amountPaise,
-      currency,
-      receipt: receipt ?? `rcpt_${Date.now()}`,
-      payment_capture: 1,
-    });
-    return {
-      id: order.id,
-      amount: order.amount,
-      currency: order.currency,
-      receipt: order.receipt,
-    };
-  }
-
   async verifyPayment(params: VerifyPaymentParams): Promise<boolean> {
-    // Map existing interface fields to Razorpay names
-    const orderId = (params.gatewayOrderId as unknown as string) || '';
-    const paymentId = params.transactionId || '';
-    const signature = params.signature || '';
-
-    if (!orderId || !paymentId || !signature)
-      throw new BadRequestException('Missing fields for verification');
-    const secret = this.keySecret;
-    if (!secret) throw new UnauthorizedException('Razorpay secret not configured');
-
-    const payload = `${orderId}|${paymentId}`;
-    const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-    return expected === signature;
+    if(!gatewayMode()||!params.gatewayOrderId||!params.transactionId)return false;
+    return verifyHmac(process.env.RAZORPAY_KEY_SECRET,params.gatewayOrderId+'|'+params.transactionId,params.signature);
   }
-
-  async refundPayment(params: RefundPaymentParams): Promise<string> {
-    const client = this.ensureClient();
-    // Expect provider to implement refunds via payments API
-    const paymentId = params.transactionId;
-    const amountNumber = params.amount ? Math.round(Number(params.amount) * 100) : undefined;
-    const refundPayload: any = {};
-    if (amountNumber) refundPayload.amount = amountNumber;
-    const resp = await client.payments.refund(paymentId, refundPayload);
-    return resp.id;
+  async fetchCapturedPayment(paymentId:string) {
+    if(!/^pay_[A-Za-z0-9]+$/.test(paymentId))throw new BadRequestException('Invalid payment reference');
+    return this.ensureClient().payments.fetch(paymentId);
   }
+  async fetchOrder(orderId:string) {
+    if(!/^order_[A-Za-z0-9]+$/.test(orderId))throw new BadRequestException('Invalid order reference');
+    return this.ensureClient().orders.fetch(orderId);
+  }
+  async refundPayment(_params:RefundPaymentParams):Promise<string>{throw new NotImplementedException('Refund is not supported in this test checkout.');}
 }

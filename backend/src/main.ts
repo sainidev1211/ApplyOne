@@ -4,26 +4,23 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
 import compression from 'compression';
+import type { Request, Response, NextFunction } from 'express';
 import { AppModule } from './app.module.js';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter.js';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor.js';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor.js';
 
-import { join } from 'path';
-import express from 'express';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   const configService = app.get(ConfigService);
   const port = configService.get<number>('app.port', 3000);
   const nodeEnv = configService.get<string>('app.nodeEnv', 'development');
 
-  // ── Static Files (Uploads & Resumes) ────────────────────────
-  app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
-  app.use('/uploads', express.static(join(process.cwd(), 'backend', 'uploads')));
+  // Private uploads are never served by a broad static-file mount. Authenticated resume routes enforce owner/admin scope.
 
   // ── Security ────────────────────────────────────────────────
   app.use(
@@ -43,28 +40,36 @@ async function bootstrap(): Promise<void> {
   }
 
   const corsOrigins =
-    nodeEnv === 'production'
+    process.env.LOCAL_ONLY === 'true' ? (corsOrigin || 'http://localhost:3000,http://localhost:3001').split(',').map(url=>url.trim()) : nodeEnv === 'production'
       ? corsOrigin
         ? corsOrigin.split(',').map((url) => url.trim())
         : ['https://applyone.co', 'https://www.applyone.co', 'https://applyone.co.in', 'https://www.applyone.co.in']
       : [
-          corsOrigin || 'http://localhost:5173',
+          ...(corsOrigin ? corsOrigin.split(',').map(url=>url.trim()) : ['http://localhost:5173']),
           'http://localhost:5174',
           'http://localhost:3001',
           'http://127.0.0.1:5173',
           'http://127.0.0.1:5174',
         ];
 
+  // JWT is provided through Authorization, not cookies. Reject browser-origin writes
+  // from untrusted origins (including non-CORS form posts) and local DNS rebinding.
+  app.use((req:Request,res:Response,next:NextFunction)=>{
+    if(process.env.LOCAL_ONLY==='true' && ![`localhost:${port}`,`127.0.0.1:${port}`].includes(req.headers.host || '')) return res.status(400).json({message:'Invalid local host'});
+    const origin=req.get('Origin');
+    if(origin && !corsOrigins.includes(origin)) return res.status(403).json({message:'Origin not allowed'});
+    next();
+  });
   app.enableCors({
     origin: corsOrigins,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Correlation-ID'],
-    credentials: true,
+    credentials: false,
   });
 
   // ── Global prefix (exclude health routes for simplicity) ────
   app.setGlobalPrefix('api/v1', {
-    exclude: ['health'],
+    exclude: ['health','health/ready'],
   });
 
   // ── Global Validation Pipe ──────────────────────────────────
@@ -89,14 +94,7 @@ async function bootstrap(): Promise<void> {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('ApplyOne API')
       .setDescription(
-        '**ApplyOne** — AI-Powered Job Application Platform\n\n' +
-          '### Development Auth Credentials\n' +
-          '| Role | Email | Password |\n' +
-          '|---|---|---|\n' +
-          '| Admin | `admin@applyone.co` | `Admin@123` |\n' +
-          '| Employee | `employee@applyone.co` | `Employee@123` |\n' +
-          '| User | `user@applyone.co` | `User@123` |\n\n' +
-          '> **Note:** Dev auth is temporary. POST `/api/v1/auth/login` → copy `accessToken` → click Authorize.',
+        'ApplyOne career workspace API. Sign in with a configured account to authorize requests.',
       )
       .setVersion('1.0.0')
       .addBearerAuth(
@@ -128,7 +126,7 @@ async function bootstrap(): Promise<void> {
   // ── Graceful shutdown ────────────────────────────────────────
   app.enableShutdownHooks();
 
-  await app.listen(port, '0.0.0.0');
+  await app.listen(port, process.env.LOCAL_ONLY === 'true' ? '127.0.0.1' : '0.0.0.0');
 
   if (nodeEnv !== 'production') {
     logger.log(`🚀 ApplyOne Backend → http://localhost:${port}`);

@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User, UserDocument } from '../../users/schemas/user.schema.js';
 import { Payment, PaymentDocument } from '../../payments/schemas/payment.schema.js';
+import { entitlement } from '../../agent/entitlement.js';
 import { Subscription, SubscriptionDocument } from '../../subscriptions/schemas/subscription.schema.js';
 
 @Injectable()
@@ -27,38 +28,40 @@ export class AdminDashboardService {
       activeSubscribers,
       revenue,
     ] = await Promise.all([
-      this.userModel.countDocuments().exec(),
-      this.userModel.countDocuments({ isActive: true }).exec(),
+      this.userModel.countDocuments({role:'USER'}).exec(),
+      this.userModel.countDocuments({role:'USER', isActive: true }).exec(),
       this.userModel.countDocuments({ role: 'ADMIN' }).exec(),
-      this.userModel.countDocuments({ accountType: 'STUDENT' }).exec(),
-      this.userModel.countDocuments({ accountType: 'FRESHER' }).exec(),
-      this.userModel.countDocuments({ accountType: 'PROFESSIONAL' }).exec(),
-      this.userModel.countDocuments({
+      this.userModel.countDocuments({role:'USER', accountType: 'STUDENT' }).exec(),
+      this.userModel.countDocuments({role:'USER', accountType: 'FRESHER' }).exec(),
+      this.userModel.countDocuments({role:'USER', accountType: 'PROFESSIONAL' }).exec(),
+      this.userModel.countDocuments({role:'USER',
         $or: [
           { resumeFileName: { $exists: true, $ne: '' } },
           { 'resumes.0': { $exists: true } },
         ],
       }).exec(),
       this.userModel
-        .find()
+        .find({role:'USER'})
         .sort({ createdAt: -1 })
         .limit(5)
         .select('_id email fullName phone accountType role resumeFileName createdAt isActive')
         .lean()
         .exec(),
-      this.userModel.find({}, { dashboardData: 1 }).lean().exec(),
-      this.subscriptionModel.countDocuments({ status: 'ACTIVE', expiresAt: { $gt: new Date() } }).exec(),
+      this.userModel.db.collection('application_automation_ledgers').aggregate([{$unwind:'$reservations'},{$match:{'reservations.state':'VERIFIED_SUBMITTED','reservations.receipt':{$type:'string',$ne:''}}},{$count:'total'}]).toArray(),
+      this.subscriptionModel.distinct('userId',{status:'ACTIVE',expiresAt:{$gt:new Date()}}).exec(),
       this.paymentModel.aggregate([
-        { $match: { status: 'SUCCESS' } },
+        { $match: { status: 'SUCCESS',testMode:false,verifiedAt:{$type:'date'},paidAt:{$type:'date'},currency:'INR' } },
         { $group: { _id: null, amount: { $sum: '$amount' } } },
       ]).exec(),
     ]);
 
-    const applicationRows = applicationUsers.flatMap((user: any) => user.dashboardData?.applications || []);
-    const submittedStatuses = ['Applied', 'Under Review', 'Shortlisted', 'Interview Scheduled', 'Interviewing', 'Offer', 'Accepted'];
-    const interviews = ['Interview Scheduled', 'Interviewing'];
-    const offers = ['Offer', 'Accepted'];
-
+    let verifiedPaid=0;
+    for(let i=0;i<activeSubscribers.length;i+=40){
+      const batch=await Promise.all(activeSubscribers.slice(i,i+40).map(id=>entitlement(this.userModel.db,String(id))));
+      verifiedPaid+=batch.filter(a=>a.allowed).length;
+    }
+    const workflow=await this.userModel.db.collection('application_agent_accounts').aggregate([{$unwind:'$tasks'},{$match:{'tasks.state':'USER_REPORTED'}},{$group:{_id:'$tasks.manualStatus',total:{$sum:1}}}]).toArray();
+    const reportedCount=workflow.reduce((n,row)=>n+Number(row.total||0),0),userReported=(name:string)=>workflow.find(row=>row._id===name)?.total||0;
     return {
       overview: {
         totalUsers,
@@ -68,10 +71,9 @@ export class AdminDashboardService {
         studentsCount,
         freshersCount,
         professionalsCount,
-        activeSubscribers,
-        applicationsSubmitted: applicationRows.filter((app: any) => submittedStatuses.includes(app.status)).length,
-        interviews: applicationRows.filter((app: any) => interviews.includes(app.status)).length,
-        offers: applicationRows.filter((app: any) => offers.includes(app.status)).length,
+        activeSubscribers:verifiedPaid,
+        applicationsSubmitted:applicationUsers[0]?.total||0,
+        userReportedApplications:reportedCount,interviews:userReported('INTERVIEW'),offers:userReported('OFFER'),
         totalRevenue: revenue[0]?.amount || 0,
       },
       recentUsers: recentUsers.map((u: any) => ({

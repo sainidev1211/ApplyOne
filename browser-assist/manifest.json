@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"ApplyOne Career Form Assistant","version":"1.0.0","description":"Review and prefill confirmed basic profile fields on one supported job. Never submits.","permissions":["activeTab","scripting"],"action":{"default_popup":"popup.html","default_title":"ApplyOne Form Assistant"}}

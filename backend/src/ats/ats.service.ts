@@ -9,7 +9,10 @@ import * as path from 'path';
 import { PDFParse } from 'pdf-parse';
 import { ConfigService } from '@nestjs/config';
 import { User, UserDocument } from '../users/schemas/user.schema.js';
-import { GroqAiAdapter } from '../ai/adapters/groq-ai.adapter.js';
+import { PrismaService } from '../database/prisma.service.js';
+import { currentOfficialListing } from '../job-import/current-listing.js';
+import { plainDescription } from '../job-import/plain-description.js';
+import { evaluateResume } from './ats-score.js';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class AtsCheckDto {
@@ -20,6 +23,11 @@ export class AtsCheckDto {
   @IsString()
   @MaxLength(12000)
   jobDescription?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(36)
+  jobId?: string;
 
   // Keep compatibility with the existing client request field.
   @IsOptional()
@@ -33,7 +41,7 @@ export class AtsService {
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     private readonly config: ConfigService,
-    private readonly ai: GroqAiAdapter,
+    private readonly prisma: PrismaService,
   ) {}
 
   async runAtsCheck(userId: string, dto: AtsCheckDto) {
@@ -49,73 +57,17 @@ export class AtsService {
       );
     }
 
-    const jobDescription = (dto.jobDescription || dto.jdText || '').trim();
-    const prompt = `You are an expert ATS (Applicant Tracking System) reviewer and hiring evaluator.
-Analyze this ACTUAL candidate resume file content extracted from the system database for ATS compatibility, keyword density, formatting, structure, and job alignment.
-
-Resume File Name: ${resume.fileName || 'Resume'}
-Resume Extracted Content:
-"""
-${resumeText.slice(0, 24000)}
-"""
-
-${
-  jobDescription
-    ? `Target Job Description:\n"""\n${jobDescription.slice(0, 12000)}\n"""`
-    : 'Target Job Description: None provided (evaluate overall general ATS standards for the candidate\'s indicated domain).'
-}
-
-Evaluate the resume thoroughly and return ONLY a valid JSON object with the following fields:
-{
-  "atsScore": <number 0-100>,
-  "formattingScore": <number 0-100>,
-  "keywordScore": <number 0-100>,
-  "contactScore": <number 0-100>,
-  "impactScore": <number 0-100>,
-  "jdMatchScore": <number 0-100 or null if no job description provided>,
-  "scoreReason": [<2-4 specific reasons detailing the score based directly on evidence from the resume>],
-  "suggestions": [<3-6 actionable recommendations to boost ATS score>],
-  "strengths": [<2-5 key strengths found in the resume>],
-  "weaknesses": [<2-5 critical gaps or areas of improvement>],
-  "missingSkills": [<array of important skills, technologies, or keywords that could enhance ATS ranking>],
-  "matchedKeywords": [<array of prominent matching keywords found in the resume>],
-  "formattingIssues": [<array of any potential formatting or structural risks detected, e.g. column layouts, missing headers, date formats>]
-}
-
-Rules:
-1. Base every single finding strictly on the provided resume content.
-2. Be objective, realistic, and constructive.
-3. Return raw JSON only with no markdown wrapping or extra commentary.`;
-
-    const generated = await this.ai.chat({
-      messages: [
-        {
-          role: 'system',
-          content: 'You are an advanced, precise ATS resume evaluator. Base every finding on the supplied resume text. Output raw valid JSON only.',
-        },
-        { role: 'user', content: prompt },
-      ],
-      temperature: 0.2,
-      maxTokens: 2000,
-    });
-
-    const parsed = this.parseJson(generated.content);
-    const analysis = {
-      atsScore: this.score(parsed.atsScore),
-      formattingScore: this.score(parsed.formattingScore),
-      keywordScore: this.score(parsed.keywordScore),
-      contactScore: this.score(parsed.contactScore),
-      impactScore: this.score(parsed.impactScore),
-      suggestions: this.list(parsed.suggestions),
-      missingSkills: this.list(parsed.missingSkills),
-      matchedKeywords: this.list(parsed.matchedKeywords),
-      jdMatchScore: jobDescription ? this.score(parsed.jdMatchScore) : null,
-      strengths: this.list(parsed.strengths),
-      weaknesses: this.list(parsed.weaknesses),
-      formattingIssues: this.list(parsed.formattingIssues),
-      scoreReason: this.list(parsed.scoreReason),
-      analysisDate: new Date(),
-    };
+    let jobDescription = plainDescription(dto.jobDescription || dto.jdText || '').slice(0,12000);
+    let targetSource: any = jobDescription ? { kind:'CANDIDATE_SUPPLIED',verified:false } : {kind:'NONE',verified:false};
+    if(dto.jobId){
+      if(dto.jobDescription || dto.jdText)throw new BadRequestException('Use the real employer listing or your pasted description, not both.');
+      const listing=await currentOfficialListing(this.prisma,dto.jobId);
+      if(!listing)throw new NotFoundException('The current official employer listing is unavailable.');
+      if(!listing.description)throw new BadRequestException('The employer did not provide a job description. No job alignment score can be calculated.');
+      jobDescription=listing.description;
+      targetSource={kind:'OFFICIAL_EMPLOYER',verified:true,jobId:listing.id,title:listing.title,company:listing.company.name,url:listing.applyUrl,source:listing.sourceName,sourceRefreshedAt:listing.sourceRefreshedAt,descriptionTruncated:listing.descriptionTruncated};
+    }
+    const analysis = { ...evaluateResume(resumeText, jobDescription), targetSource, analysisDate: new Date() };
 
     resume.extractedText = resumeText;
     resume.atsAnalysis = analysis;
@@ -188,21 +140,23 @@ Rules:
       mimeType.includes('docx') ||
       fileName.endsWith('.docx')
     ) {
-      const tempPath = path.join(os.tmpdir(), `resume-${Date.now()}-${Math.random().toString(36).slice(2)}.docx`);
+      const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'applyone-ats-'));
+      const tempPath = path.join(directory, 'resume.docx');
       try {
-        await fs.writeFile(tempPath, fileBuffer);
-        const { stdout } = await promisify(execFile)('unzip', ['-p', tempPath, 'word/document.xml']);
+        await fs.writeFile(tempPath, fileBuffer, { mode: 0o600 });
+        const { stdout } = await promisify(execFile)('unzip', ['-p', tempPath, 'word/document.xml'], { maxBuffer: 2 * 1024 * 1024, timeout: 10000 });
         return stdout
           .replace(/<w:tab\/>/g, ' ')
-          .replace(/<w:br\s*\/?/g, '\n')
+          .replace(/<w:br\s*\/?>/g, '\n')
+          .replace(/<\/w:p>/g, '\n')
           .replace(/<[^>]+>/g, ' ')
-          .replace(/\s+/g, ' ')
+          .replace(/[^\S\r\n]+/g, ' ')
           .trim();
       } catch (err) {
         console.error('DOCX parsing error:', err);
         throw new BadRequestException('Could not extract text from DOCX resume.');
       } finally {
-        await fs.unlink(tempPath).catch(() => {});
+        await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
       }
     }
 
@@ -216,25 +170,4 @@ Rules:
     return fileBuffer.toString('utf8');
   }
 
-  private parseJson(value: string): any {
-    const start = value.indexOf('{');
-    const end = value.lastIndexOf('}');
-    if (start < 0 || end <= start) {
-      throw new BadRequestException('AI returned an invalid ATS response. Please retry.');
-    }
-    try {
-      return JSON.parse(value.slice(start, end + 1));
-    } catch {
-      throw new BadRequestException('AI returned an invalid ATS response. Please retry.');
-    }
-  }
-
-  private score(value: unknown) {
-    const n = Number(value);
-    return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0;
-  }
-
-  private list(value: unknown) {
-    return Array.isArray(value) ? value.map(String).slice(0, 8) : [];
-  }
 }

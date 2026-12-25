@@ -407,6 +407,8 @@ model Job {
   sourceUrl  String?
   applyUrl   String?
   sourceName String?
+  importSourceId String? @db.Uuid
+  lastSeenAt DateTime?
 
   status    JobStatus @default(ACTIVE)
   expiresAt DateTime?
@@ -424,6 +426,7 @@ model Job {
   @@index([status])
   @@index([remoteMode])
   @@index([employmentType])
+  @@index([importSourceId, status])
   @@map("jobs")
 }
 
@@ -1075,9 +1078,16 @@ model JobImportSource {
 
   provider  String   // GREENHOUSE, LEVER, ASHBY, WORKDAY
   boardUrl  String
-  
+  boardKey  String? @unique
+
   isActive  Boolean  @default(true)
   lastRunAt DateTime?
+  lastSuccessAt DateTime?
+  nextRunAt DateTime?
+  leaseToken String?
+  leaseUntil DateTime?
+  failureCount Int @default(0)
+  lastStatus String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1086,6 +1096,7 @@ model JobImportSource {
   company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId])
+  @@index([isActive, nextRunAt])
   @@map("job_import_sources")
 }
 
@@ -1100,6 +1111,9 @@ model JobImportLog {
   status      String   // SUCCESS, FAILED
   jobsAdded   Int      @default(0)
   jobsUpdated Int      @default(0)
+  jobsChanged Int?
+  jobsUnchanged Int?
+  jobsClosed Int       @default(0)
   errorMessage String? @db.Text
 
   createdAt   DateTime @default(now())

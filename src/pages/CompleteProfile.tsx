@@ -168,15 +168,16 @@ export default function CompleteProfile() {
               <label className="block text-sm font-medium text-text-primary-light dark:text-text-primary-dark">
                 Select Preferred Employment Type
               </label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2">
                 {[
-                  { value: 'FULL_TIME', label: 'Full Time', icon: '💼' },
-                  { value: 'PART_TIME', label: 'Part Time', icon: '⏰' },
-                  { value: 'INTERNSHIP', label: 'Internship', icon: '🎓' },
+                  { value: 'FULL_TIME', label: 'Full Time' },
+                  { value: 'PART_TIME', label: 'Part Time' },
+                  { value: 'INTERNSHIP', label: 'Internship' },
                 ].map((type) => (
                   <button
                     key={type.value}
                     type="button"
+                    aria-pressed={selectedEmploymentType === type.value}
                     onClick={() => setValue('selectedEmploymentType', type.value as any)}
                     className={`p-3 rounded-lg border-2 transition-all flex flex-col items-center gap-2 ${
                       selectedEmploymentType === type.value
@@ -184,7 +185,7 @@ export default function CompleteProfile() {
                         : 'border-border-light dark:border-border-dark hover:border-primary/50'
                     }`}
                   >
-                    <span className="text-2xl">{type.icon}</span>
+
                     <span className="text-sm font-medium">{type.label}</span>
                   </button>
                 ))}

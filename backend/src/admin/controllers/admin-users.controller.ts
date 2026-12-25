@@ -12,6 +12,7 @@ import {
   HttpStatus,
   Res,
   Patch,
+  Request,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -39,22 +40,28 @@ export class AdminUsersController {
   }
 
   @Get(':id/resume/download')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Download or view candidate resume stored in MongoDB' })
   async downloadResume(
     @Param('id') id: string,
     @Query('resumeId') resumeId: string,
     @Query('inline') inline: string,
     @Res() res: Response,
+    @Request() req:any,
   ) {
     const { resume, buffer } = await this.adminUsersService.getResumeDownload(id, resumeId);
+    await this.adminUsersService.recordAdminEvent(req.user.id,id,'RESUME_ACCESSED',{resumeId:resume.id,mode:(inline==='true'||inline==='1')?'preview':'download'});
     const contentDisposition =
-      inline === 'true' || inline === '1'
+      (inline === 'true' || inline === '1') && resume.mimeType==='application/pdf'
         ? `inline; filename="${encodeURIComponent(resume.fileName || 'resume.pdf')}"`
         : `attachment; filename="${encodeURIComponent(resume.fileName || 'resume.pdf')}"`;
     res.setHeader('Content-Type', resume.mimeType || 'application/pdf');
     res.setHeader('Content-Disposition', contentDisposition);
     res.setHeader('Content-Length', buffer.length);
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Content-Security-Policy',"default-src 'none'; sandbox");
     return res.send(buffer);
   }
 
@@ -82,24 +89,29 @@ export class AdminUsersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Update user core and profile data directly in MongoDB' })
-  updateUser(@Param('id') id: string, @Body() body: Record<string, any>) {
-    return this.adminUsersService.updateUser(id, body);
+  async updateUser(@Param('id') id: string, @Body() body: Record<string, any>,@Request() req:any) {
+    await this.adminUsersService.recordAdminEvent(req.user.id,id,'PROFILE_UPDATE_REQUESTED',{fields:Object.keys(body).filter(x=>x!=='newPassword')});
+    const result=await this.adminUsersService.updateUser(id, body);
+    await this.adminUsersService.recordAdminEvent(req.user.id,id,'PROFILE_UPDATED');return result;
   }
+
+  @Patch(':id/service-plan') @UseGuards(JwtAuthGuard,RolesGuard) @Roles('ADMIN')
+  changeServicePlan(@Param('id') id:string,@Body() b:{plan?:string;reason?:string},@Request() req:any){return this.adminUsersService.changeServicePlan(id,b,req.user.id);}
 
   @Put(':id/dashboard')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Update dashboard settings and admin-managed metrics without replacing application records' })
-  updateUserDashboard(@Param('id') id: string, @Body() body: UpdateUserDashboardDto) {
-    return this.adminUsersService.updateUserDashboard(id, body);
+  updateUserDashboard(@Param('id') id: string, @Body() body: UpdateUserDashboardDto,@Request() req:any) {
+    return this.adminUsersService.updateUserDashboard(id, body,req.user.id);
   }
 
   @Patch(':id/dashboard')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Partially update dashboard settings and admin-managed metrics' })
-  patchUserDashboard(@Param('id') id: string, @Body() body: UpdateUserDashboardDto) {
-    return this.adminUsersService.updateUserDashboard(id, body);
+  patchUserDashboard(@Param('id') id: string, @Body() body: UpdateUserDashboardDto,@Request() req:any) {
+    return this.adminUsersService.updateUserDashboard(id, body,req.user.id);
   }
 
   @Post(':id/notify')

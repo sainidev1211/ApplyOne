@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { SubscribeDto, CancelSubscriptionDto } from './dto/subscription.dto.js';
@@ -29,43 +29,8 @@ export class SubscriptionsService {
     return subs.map((s: any) => ({ ...s, plan: planMap.get(s.planId) }));
   }
 
-  async subscribe(userId: string, dto: SubscribeDto) {
-    const plan = await this.planModel.findOne({ id: dto.planId }).lean();
-    if (!plan) throw new NotFoundException('Plan not found');
-
-    const existingActive = await this.subscriptionModel.findOne({
-      userId,
-      status: { $in: ['ACTIVE', 'TRIAL'] },
-    });
-
-    if (existingActive) {
-      if (existingActive.planId === plan.id) {
-        throw new BadRequestException('You are already subscribed to this plan');
-      }
-      await this.subscriptionModel.findByIdAndUpdate(existingActive._id, {
-        status: 'CANCELLED',
-        cancelledAt: new Date(),
-        cancellationReason: 'Upgraded/Downgraded',
-      });
-    }
-
-    const startDate = new Date();
-    const expiresAt = new Date(startDate);
-    expiresAt.setMonth(expiresAt.getMonth() + 1);
-
-    const created = await this.subscriptionModel.create({
-      userId,
-      planId: plan.id,
-      startDate,
-      expiresAt,
-      remainingJobCredits: plan.jobCredits ?? 0,
-      remainingAiCredits: plan.aiCredits ?? 0,
-      remainingResumeCredits: plan.resumeCredits ?? 0,
-      remainingAtsCredits: plan.atsCredits ?? 0,
-      status: 'ACTIVE',
-    } as any);
-
-    return { ...created.toObject(), plan };
+  async subscribe(_userId: string, _dto: SubscribeDto) {
+    throw new ForbiddenException('Direct paid subscription activation is disabled. Free access remains available.');
   }
 
   async cancel(userId: string, dto: CancelSubscriptionDto) {
@@ -106,30 +71,7 @@ export class SubscriptionsService {
     return updated;
   }
 
-  async renew(userId: string) {
-    const sub = await this.subscriptionModel.findOne({ userId }).sort({ createdAt: -1 }).lean();
-
-    if (!sub) throw new BadRequestException('No subscription to renew');
-
-    const plan = await this.planModel.findOne({ id: sub.planId }).lean();
-    if (!plan) throw new BadRequestException('Plan not found for renewal');
-
-    const startDate = new Date();
-    const expiresAt = new Date(startDate);
-    expiresAt.setMonth(expiresAt.getMonth() + 1);
-
-    const created = await this.subscriptionModel.create({
-      userId,
-      planId: sub.planId,
-      startDate,
-      expiresAt,
-      remainingJobCredits: plan.jobCredits ?? 0,
-      remainingAiCredits: plan.aiCredits ?? 0,
-      remainingResumeCredits: plan.resumeCredits ?? 0,
-      remainingAtsCredits: plan.atsCredits ?? 0,
-      status: 'ACTIVE',
-    } as any);
-
-    return created;
+  async renew(_userId: string) {
+    throw new ForbiddenException('Direct subscription renewal is disabled. Free access remains available.');
   }
 }

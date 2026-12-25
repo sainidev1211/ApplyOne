@@ -9,7 +9,7 @@ interface AuthState {
   loading: boolean;
   error: string | null;
   initialized: boolean;
-  signIn: (email: string, password: string) => Promise<{ success: boolean; message: string; needsProfileCompletion?: boolean; error?: string }>;
+  signIn: (email: string, password: string, adminOnly?: boolean) => Promise<{ success: boolean; message: string; needsProfileCompletion?: boolean; error?: string }>;
   signUp: (formData: FormData) => Promise<{ success: boolean; message: string; needsProfileCompletion?: boolean; error?: string }>;
   signInWithGoogle: (credential: string) => Promise<{ success: boolean; message: string; needsProfileCompletion?: boolean; error?: string }>;
   completeProfile: (formData: FormData) => Promise<{ success: boolean; message: string; error?: string }>;
@@ -49,9 +49,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   initialized: false,
   clearError: () => set({ error: null }),
 
-  signIn: async (email, password) => {
+  signIn: async (email, password, adminOnly) => {
     set({ loading: true, error: null });
-    const response = await authClient.signIn(email, password);
+    const response = await authClient.signIn(email, password, adminOnly);
     if (response.success && response.data) {
       applySession(set, response.data);
       return {
@@ -137,11 +137,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     };
   },
 
-  resendVerification: async () => ({ success: true, message: 'Email/password accounts are active immediately.' }),
+  resendVerification: async () => ({ success: false, message: 'Email verification delivery is not configured.' }),
 
   signOut: async () => {
+    const token=getStoredSession()?.token;
     clearStoredSession();
     set({ user: null, profile: null, session: null, loading: false, error: null });
+    await authClient.signOut(token);
   },
 
   updateProfile: async (profileData) => {
@@ -166,7 +168,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (response.success && response.data) {
       const stored = getStoredSession();
       set({
-        user: { id: response.data.id, email: response.data.email, email_confirmed_at: new Date().toISOString() },
+        user: { id: response.data.id, email: response.data.email },
         profile: buildProfile(response.data),
         session: stored ? { access_token: stored.token, token_type: 'Bearer', expires_in: 604800 } : null,
       });

@@ -1,6 +1,6 @@
 import { getStoredSession } from '../authClient';
 
-const API_BASE = `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}/api/v1`;
+const API_BASE = `${(import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '').replace(/\/api(?:\/v1)?$/i,'')}/api/v1`;
 
 export interface AdminUser {
   id: string;
@@ -18,6 +18,11 @@ export interface AdminUser {
   expectedPackageInternship?: string | null;
   lastMonthlyPackage?: string | null;
   bio?: string | null;
+  education?:string|null;qualifications?:string|null;skills?:string[];currentCompany?:string|null;currentPosition?:string|null;experienceYears?:number|null;country?:string|null;city?:string|null;timezone?:string|null;noticePeriodDays?:number|null;workAuthorization?:string|null;profileCompleted?:boolean;
+  entitlement?:{allowed:boolean;reason:string;planSlug?:string;purchasedPlanSlug?:string;billingPeriod?:string;expiresAt?:string;limits?:{dailyMatches:number;monthlyApplications:number}};
+  purchasedEntitlement?:{allowed:boolean;planSlug?:string;billingPeriod?:string;expiresAt?:string};
+  billingHistory?:Array<{id:string;planId:string;billingPeriod?:string;amount:number;currency:string;status:string;testMode?:boolean;createdAt?:string;paidAt?:string}>;
+  adminEvents?:Array<{action:string;details?:Record<string,unknown>;createdAt:string;actorId:string}>;
   linkedinUrl?: string | null;
   githubUrl?: string | null;
   portfolioUrl?: string | null;
@@ -30,11 +35,13 @@ export interface AdminUser {
     mimeType: string;
     fileSize: number;
     createdAt: string;
+    status?:string;version?:number;isDefault?:boolean;
   }>;
   resumesCount?: number;
   preferences?: Record<string, any>;
   dashboardData?: {
     currentPlan?: string;
+    recommendedPlan?:string|null;
     remainingCredits?: {
       job?: number;
       ai?: number;
@@ -59,6 +66,7 @@ export interface AdminUser {
   };
   subscriptionInfo?: {
     planName?: string;
+    purchasedPlanName?:string|null;recordedPlanName?:string|null;billingPeriod?:string;
     startDate?: string | null;
     expiresAt?: string | null;
     status?: string;
@@ -68,6 +76,7 @@ export interface AdminUser {
   };
   paymentInfo?: {
     status?: string;
+    testMode?:boolean;
     amount?: number | null;
     currency?: string;
     paymentId?: string | null;
@@ -104,6 +113,7 @@ export interface AdminDashboardMetrics {
     professionalsCount: number;
     activeSubscribers: number;
     applicationsSubmitted: number;
+    userReportedApplications?:number;
     interviews: number;
     offers: number;
     totalRevenue: number;
@@ -243,21 +253,22 @@ export const adminClient = {
     });
   },
 
-  getResumeDownloadUrl(resumePathOrUserId?: string | null, userIdFallback?: string | null): string {
-    if (!resumePathOrUserId && !userIdFallback) return '#';
-    const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-    const target = resumePathOrUserId || userIdFallback || '';
-    if (target.startsWith('http://') || target.startsWith('https://')) {
-      return target;
-    }
-    if (target.startsWith('/')) {
-      return `${baseUrl}${target}`;
-    }
-    if (target.startsWith('uploads/')) {
-      return `${baseUrl}/${target}`;
-    }
-    const userId = userIdFallback || target;
-    return `${baseUrl}/admin/users/${encodeURIComponent(userId)}/resume/download`;
+  async changeServicePlan(userId:string,plan:string,reason:string){
+    return request('/admin/users/'+encodeURIComponent(userId)+'/service-plan',{method:'PATCH',body:JSON.stringify({plan,reason})});
+  },
+  async fetchResume(userId:string,resumeId:string,inline=false){
+    const token=getStoredSession()?.token;if(!token)throw new Error('Sign in as an administrator.');
+    const params=new URLSearchParams({resumeId,inline:String(inline)});
+    const r=await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/resume/download?${params}`,{headers:{Authorization:`Bearer ${token}`}});
+    if(!r.ok)throw new Error('The exact résumé is unavailable or access denied.');
+    return await r.blob();
+  },
+  async downloadResume(userId:string,filename='candidate-resume.pdf',resumeId?:string) {
+    const token=getStoredSession()?.token;if(!token)throw new Error('Sign in as an administrator.');
+    const params=new URLSearchParams(resumeId?{resumeId}:{});
+    const response=await fetch(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/resume/download?${params}`,{headers:{Authorization:`Bearer ${token}`}});
+    if(!response.ok)throw new Error('Resume is unavailable or access denied.');
+    const url=URL.createObjectURL(await response.blob());const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   },
 
   // ── Application Management ─────────────────────────────────────────────────

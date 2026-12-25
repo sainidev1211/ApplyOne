@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Headers, HttpCode } from '@nestjs/common';
+import { Controller, Post, Body, Headers, HttpCode, Req } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { WebhooksService } from './webhooks.service.js';
 
@@ -13,8 +13,9 @@ export class WebhooksController {
   handleStripeWebhook(
     @Body() body: any,
     @Headers('stripe-signature') signature: string,
+    @Req() req: any,
   ) {
-    return this.webhooksService.handleStripeWebhook(body, signature);
+    return this.webhooksService.handleStripeWebhook(body, signature, req.rawBody);
   }
 
   @Post('razorpay')
@@ -23,7 +24,8 @@ export class WebhooksController {
   handleRazorpayWebhook(
     @Body() body: any,
     @Headers('x-razorpay-signature') signature: string,
+    @Req() req: any,
   ) {
-    return this.webhooksService.handleRazorpayWebhook(body, signature);
+    return this.webhooksService.handleRazorpayWebhook(body, signature, req.rawBody);
   }
 }

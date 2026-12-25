@@ -21,7 +21,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!user) {
-    return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
+    return <Navigate to={/^\/(portal-access|admin)(?:\/|$)/.test(location.pathname) ? '/portal-access/login' : ROUTES.LOGIN} state={{ from: location }} replace />;
   }
 
   return <>{children}</>;

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException, ConflictException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
@@ -9,7 +9,9 @@ import * as fs from 'fs';
 import { User, UserDocument } from '../users/schemas/user.schema.js';
 import { LoginDto } from './dto/login.dto.js';
 import { Role } from './enums/role.enum.js';
+import { isProtectedAdminAccount } from './constants/protected-admin.js';
 import { EmailService } from './email.service.js';
+import { verifyGoogleIdToken, isConfiguredClientId } from './google-id-token.js';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -24,16 +26,27 @@ export class AuthService {
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
   ) {}
 
+  async onModuleInit() {
+    const revoked=this.userModel.db.collection('auth_revoked_tokens');
+    await revoked.createIndex({tokenHash:1},{unique:true});
+    await revoked.createIndex({expiresAt:1},{expireAfterSeconds:0});
+  }
+
   async signup(dto: Record<string, string>, file?: Express.Multer.File) {
-    const email = dto.email?.trim().toLowerCase();
+    if(!dto || typeof dto.email!=='string' || typeof dto.fullName!=='string' || typeof dto.password!=='string' || typeof dto.confirmPassword!=='string') throw new BadRequestException('Enter valid account details.');
+    const email = dto.email.trim().toLowerCase();
     if (!email || !dto.fullName?.trim() || !dto.password || !dto.confirmPassword) {
       throw new BadRequestException('Name, email, password, and password confirmation are required.');
     }
+    if (email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || dto.fullName.trim().length>120) throw new BadRequestException('Enter a valid email address and a name up to 120 characters.');
+    if (dto.accountType && !['STUDENT','FRESHER','PROFESSIONAL'].includes(dto.accountType)) throw new BadRequestException('Select a valid account type.');
+    if (file && !['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.mimetype)) throw new BadRequestException('Only PDF and Word résumés are allowed.');
+    if (isProtectedAdminAccount({email})) throw new ConflictException('This email is reserved.');
     if (dto.password !== dto.confirmPassword) {
       throw new BadRequestException('Passwords do not match.');
     }
     if (
-      dto.password.length < 8 ||
+      dto.password.length < 8 || Buffer.byteLength(dto.password)>72 ||
       !/[A-Z]/.test(dto.password) ||
       !/[a-z]/.test(dto.password) ||
       !/[0-9]/.test(dto.password)
@@ -91,7 +104,7 @@ export class AuthService {
       role: Role.USER,
       passwordHash: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),
       isActive: true,
-      isVerified: true,
+      isVerified: false, // Password signup activates account locally; it does not prove email ownership.
       profileCompleted: true,
       hasExperience: dto.hasExperience === 'true' || dto.hasExperience === '1',
       companyName: dto.companyName?.trim() || undefined,
@@ -109,7 +122,7 @@ export class AuthService {
     return this.createSession(user, false);
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, adminOnly = false) {
     const email = dto.email.trim().toLowerCase();
     const user = await this.userModel.findOne({ email }).exec();
     if (!user) {
@@ -124,14 +137,22 @@ export class AuthService {
     if (!(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password.');
     }
-    if (!user.isActive) {
-      throw new UnauthorizedException('This account has been deactivated.');
+    if (!user.isActive || (adminOnly ? user.role !== Role.ADMIN : user.role !== Role.USER)) {
+      throw new UnauthorizedException('Invalid email or password.');
     }
 
     user.lastLoginAt = new Date();
     await user.save();
     const isProfileComplete = Boolean(user.profileCompleted) || (Boolean(user.phone) && Boolean(user.employmentTypes?.length));
-    return this.createSession(user, !isProfileComplete);
+    return this.createSession(user, user.role === Role.ADMIN ? false : !isProfileComplete);
+  }
+
+  googleConfig() {
+    const clientId = this.config.get<string>('GOOGLE_CLIENT_ID')?.trim();
+    const localDisabled = this.config.get<string>('LOCAL_ONLY') === 'true' && this.config.get<string>('LOCAL_GOOGLE_ENABLED') !== 'true';
+    return !localDisabled && clientId && isConfiguredClientId(clientId)
+      ? { enabled: true, clientId }
+      : { enabled: false, clientId: null };
   }
 
   async googleAuth(credential: string) {
@@ -139,50 +160,50 @@ export class AuthService {
       throw new BadRequestException('Google credential token is required.');
     }
 
-    let payload: any;
+    const googleConfig = this.googleConfig();
+    const googleClientId = googleConfig.clientId;
+    if (!googleConfig.enabled || !googleClientId) {
+      throw new ServiceUnavailableException('Google sign-in is not configured. You can sign in with email and password.');
+    }
+    let identity;
     try {
-      const verifyUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`;
-      const res = await fetch(verifyUrl);
-      if (!res.ok) {
-        throw new Error(`Google verify status ${res.status}`);
-      }
-      payload = await res.json();
-    } catch (err: any) {
-      this.logger.error(`Google token verification failed: ${err.message}`);
+      identity = await verifyGoogleIdToken(credential, googleClientId);
+    } catch {
+      // Don't log credentials, token contents, or account identifiers.
+      this.logger.warn('Google token verification failed.');
       throw new UnauthorizedException('Google authentication failed. Please try again.');
     }
 
-    if (!payload || !payload.sub || !payload.email) {
-      throw new UnauthorizedException('Invalid Google token data.');
+    const { email, sub: googleId } = identity;
+    if (isProtectedAdminAccount({email})) {
+      throw new UnauthorizedException('Google sign-in is not available for this account.');
     }
 
-    const email = payload.email.trim().toLowerCase();
-    const googleId = String(payload.sub);
-
-    // Check for existing MongoDB user by googleId OR email
-    let user = await this.userModel.findOne({
-      $or: [{ googleId }, { email }],
-    }).exec();
-
+    // Google subject is the account identifier. Never link an existing password account by email
+    // alone; its owner must sign in to that account. A separate authenticated linking flow is not implemented.
+    let user = await this.userModel.findOne({ googleId }).exec();
     let isNewUser = false;
     if (user) {
-      // Safely link Google ID to existing account
-      if (!user.googleId) {
-        user.googleId = googleId;
-      }
-      if (!user.avatarUrl && payload.picture) {
-        user.avatarUrl = payload.picture;
+      if (user.role !== Role.USER || !user.isActive || user.email.toLowerCase() !== email ||
+          isProtectedAdminAccount(user)) {
+        throw new UnauthorizedException('Google authentication is not available for this account.');
       }
       user.isVerified = true;
       user.lastLoginAt = new Date();
       await user.save();
     } else {
+      // A verified third-party address on a Google account is not necessarily currently owned.
+      if (!identity.authoritativeEmail) {
+        throw new UnauthorizedException('Use an email/password account for this email; separate email verification is required.');
+      }
+      if (await this.userModel.findOne({ email }).exec()) {
+        throw new ConflictException('An account already exists for this email. Use the existing sign-in method.');
+      }
       isNewUser = true;
       user = new this.userModel({
         _id: email,
         email,
-        fullName: payload.name || payload.given_name || 'ApplyOne Candidate',
-        avatarUrl: payload.picture || undefined,
+        fullName: identity.name || identity.givenName || 'ApplyOne Candidate',
         googleId,
         authProvider: 'GOOGLE',
         role: Role.USER,
@@ -194,7 +215,12 @@ export class AuthService {
         resumes: [],
         lastLoginAt: new Date(),
       });
-      await user.save();
+      try {
+        await user.save();
+      } catch (err: any) {
+        if (err?.code === 11000) throw new ConflictException('An account already exists. Please sign in again.');
+        throw err;
+      }
     }
 
     const isProfileComplete = Boolean(user.profileCompleted) || (Boolean(user.phone) && Boolean(user.employmentTypes?.length));
@@ -267,6 +293,7 @@ export class AuthService {
   }
 
   async forgotPassword(emailInput: string) {
+    if (!this.emailService.isConfigured()) throw new ServiceUnavailableException('Password recovery email is not configured.');
     const email = emailInput?.trim().toLowerCase();
     if (!email) throw new BadRequestException('Email address is required.');
 
@@ -315,7 +342,7 @@ export class AuthService {
       throw new BadRequestException('Token and new password are required.');
     }
     if (
-      newPassword.length < 8 ||
+      newPassword.length < 8 || Buffer.byteLength(newPassword)>72 ||
       !/[A-Z]/.test(newPassword) ||
       !/[a-z]/.test(newPassword) ||
       !/[0-9]/.test(newPassword)
@@ -337,10 +364,9 @@ export class AuthService {
       );
     }
 
-    user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-    user.resetPasswordTokenHash = undefined;
-    user.resetPasswordExpiresAt = undefined;
-    await user.save();
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    const updated = await this.userModel.updateOne({_id:user._id, isActive:true, resetPasswordTokenHash:tokenHash, resetPasswordExpiresAt:{$gt:new Date()}}, {$set:{passwordHash},$unset:{resetPasswordTokenHash:1,resetPasswordExpiresAt:1},$inc:{authVersion:1}});
+    if (!updated.modifiedCount) throw new BadRequestException('Password reset link has already been used or expired.');
 
     return {
       success: true,
@@ -348,26 +374,32 @@ export class AuthService {
     };
   }
 
-  async logout(_token: string) {
+  async logout(token: string) {
+    const payload=this.jwtService.verify(token,{secret:this.config.getOrThrow<string>('JWT_SECRET'),algorithms:['HS256']});
+    const tokenHash=createHash('sha256').update(token).digest('hex');
+    const expiresAt=new Date(Number(payload.exp)*1000);
+    if(!Number.isFinite(expiresAt.getTime()))throw new UnauthorizedException('Invalid session.');
+    await this.userModel.db.collection('auth_revoked_tokens').updateOne({tokenHash},{$setOnInsert:{tokenHash,expiresAt}},{upsert:true});
     return { message: 'Logged out successfully.' };
   }
 
   async verifyEmail(_token: string) {
-    return { message: 'Email/password accounts are active immediately.' };
+    throw new ServiceUnavailableException('Email ownership verification is not configured. Password accounts can sign in locally.');
   }
 
   async resendVerification(_email: string) {
-    return { message: 'Email/password accounts are active immediately.' };
+    throw new ServiceUnavailableException('Email ownership verification is not configured. Password accounts can sign in locally.');
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string) {
     const user = await this.userModel.findById(userId).exec();
-    if (!user || !user.passwordHash || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    if (!user || !user.isActive || !user.passwordHash || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
       throw new UnauthorizedException('Current password is incorrect.');
     }
-    if (newPassword.length < 8) throw new BadRequestException('New password must be at least 8 characters long.');
-    user.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
-    await user.save();
+    if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/\d/.test(newPassword) || Buffer.byteLength(newPassword)>72) throw new BadRequestException('New password must be at least 8 characters, at most 72 bytes, and include uppercase, lowercase and a number.');
+    const passwordHash=await bcrypt.hash(newPassword,BCRYPT_ROUNDS);
+    const changed=await this.userModel.updateOne({_id:user._id,passwordHash:user.passwordHash},{$set:{passwordHash},$inc:{authVersion:1},$unset:{resetPasswordTokenHash:1,resetPasswordExpiresAt:1}});
+    if(!changed.modifiedCount) throw new UnauthorizedException('Password changed in another session. Sign in again.');
     return { message: 'Password updated successfully.' };
   }
 
@@ -384,10 +416,10 @@ export class AuthService {
   private createSession(user: UserDocument, needsProfileCompletion = false) {
     const id = String(user._id || user.email);
     const accessToken = this.jwtService.sign(
-      { sub: id, email: user.email, role: user.role },
-      { secret: this.config.get<string>('JWT_SECRET', 'change-this-development-secret'), expiresIn: '7d' },
+      { sub: id, email: user.email, role: user.role, ver: user.authVersion ?? 0, jti:randomUUID() },
+      { secret: this.config.getOrThrow<string>('JWT_SECRET'), expiresIn: '7d' },
     );
-    this.logger.log(`Authenticated ${user.email} (needsProfileCompletion: ${needsProfileCompletion})`);
+    this.logger.log(`Authenticated account (needsProfileCompletion: ${needsProfileCompletion})`);
     return {
       accessToken,
       tokenType: 'Bearer',

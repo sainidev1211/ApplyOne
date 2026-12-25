@@ -2,7 +2,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
+import { JobImportService } from '../job-import/job-import.service.js';
 import { PrismaService } from '../database/prisma.service.js';
+import { embeddedScheduleEnabled } from '../agent/worker-role.js';
 
 @Injectable()
 export class JobAutomationService {
@@ -10,27 +12,14 @@ export class JobAutomationService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly imports: JobImportService,
     @InjectQueue('background-jobs') private readonly backgroundQueue: Queue,
   ) {}
 
-  // Run every night at midnight to import jobs
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  // Check bounded due sources every minute; each source normally refreshes every six hours.
+  @Cron(CronExpression.EVERY_MINUTE)
   async handleDailyJobImports() {
-    this.logger.log('Running scheduled daily job imports...');
-    const sources = await this.prisma.jobImportSource.findMany({
-      where: { isActive: true },
-    });
-
-    for (const source of sources) {
-      try {
-        await this.backgroundQueue.add('importJobs', { sourceId: source.id });
-      } catch (error) {
-        this.logger.error(
-          `Scheduled import failed for source ${source.id}`,
-          error,
-        );
-      }
-    }
+    if (embeddedScheduleEnabled()) await this.imports.runDueSources();
   }
 
   // Run every hour to archive expired jobs
@@ -42,6 +31,9 @@ export class JobAutomationService {
     const result = await this.prisma.job.updateMany({
       where: {
         status: 'ACTIVE',
+        // Imported listings are hidden when stale but only a complete successful board refresh can close them.
+        OR: [{sourceName:null},{sourceName:{notIn:['GREENHOUSE','LEVER']}}],
+        importSourceId: null,
         expiresAt: { lt: now },
       },
       data: { status: 'EXPIRED' },
@@ -55,8 +47,6 @@ export class JobAutomationService {
   // Nightly Cleanup Jobs (ATS, Temporary files, AI logs)
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
   async handleCleanups() {
-    this.logger.log('Dispatching cleanup jobs to queue...');
-    await this.backgroundQueue.add('cleanupTempFiles', {});
-    await this.backgroundQueue.add('cleanupOldLogs', {});
+    this.logger.debug('Cleanup disabled until retention policies are configured.');
   }
 }

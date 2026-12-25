@@ -5,7 +5,6 @@ import { Badge } from '@/components/ui/Badge';
 import { Container } from '@/components/ui/Container';
 
 interface FeatureItem {
-  icon: string;
   title: string;
   description: string;
   isComingSoon?: boolean;
@@ -13,36 +12,30 @@ interface FeatureItem {
 
 const features: FeatureItem[] = [
   {
-    icon: '⚡',
-    title: 'One-Click Applications',
-    description: 'Submit your profile instantly to hundreds of verified vacancies matching your credentials.',
+    title: 'Application Agent',
+    description: 'Paid automation prepares matching applications in a private queue, review each role and send only through authorized integrations.',
   },
   {
-    icon: '🔍',
     title: 'Internship Finder',
     description: 'Designed specifically for students seeking summer, winter, and year-round corporate training terms.',
   },
   {
-    icon: '🕒',
     title: 'Part-Time Jobs',
-    description: 'Flexible shifts and remote work agreements perfect for freshers and working professionals alike.',
+    description: 'Filter opportunities by employment type, location and remote, hybrid or onsite preference.',
   },
   {
-    icon: '🧠',
     title: 'AI Resume Matching',
-    description: 'Tailor your resume statements to specific vacancy keywords instantly. Powered by NLP models.',
-    isComingSoon: true,
+    description: 'Evaluate your saved resume against a target job description and review keyword suggestions.',
+
   },
   {
-    icon: '📊',
     title: 'Smart Application Tracking',
-    description: 'Keep track of application states, test deadlines, and recruiter responses in a single interface.',
-    isComingSoon: true,
+    description: 'See employer, position, date, verified receipt and status without counting unconfirmed attempts.',
+
   },
   {
-    icon: '🛡️',
     title: 'Fast & Secure Platform',
-    description: 'We prioritize your data security with end-to-end RLS encryption and secure session pipelines.',
+    description: 'Your private profile stays in your account. Optional owner-only Drive backup requires explicit consent.',
   },
 ];
 
@@ -62,21 +55,21 @@ export function Features() {
   };
 
   return (
-    <section id="features" className="py-20 bg-white transition-colors duration-300">
+    <section id="features" className="py-20 bg-white dark:bg-bg-dark transition-colors duration-300">
       <Container>
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
           <div className="inline-flex items-center justify-center rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-blue-700">
             Platform Features
           </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-text-primary-light">
+          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-text-primary-light dark:text-text-primary-dark">
             Designed for the{' '}
             <span className="bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">
               Modern Candidate
             </span>
           </h2>
-          <p className="text-base sm:text-lg text-text-secondary-light">
-            Everything you need to bypass tedious applications and jump straight to the technical review and interview steps.
+          <p className="text-base sm:text-lg text-text-secondary-light dark:text-text-secondary-dark">
+            Make informed application decisions from one workspace without bypassing employer requirements.
           </p>
         </div>
 
@@ -90,24 +83,20 @@ export function Features() {
         >
           {features.map((feat, idx) => (
             <motion.div key={idx} variants={cardVariants}>
-              <Card hoverable className="h-full text-left flex flex-col justify-between border-border-light bg-white">
+              <Card hoverable className="h-full text-left flex flex-col justify-between border-border-light dark:border-border-dark bg-white dark:bg-card-dark">
                 <CardContent className="space-y-4 p-6">
-                  {/* Icon Block */}
-                  <div className="h-12 w-12 rounded-xl bg-blue-50 flex items-center justify-center text-2xl shadow-inner">
-                    {feat.icon}
-                  </div>
 
                   {/* Title & Description */}
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-xl font-bold text-text-primary-light">
+                      <h3 className="text-xl font-bold text-text-primary-light dark:text-text-primary-dark">
                         {feat.title}
                       </h3>
                       {feat.isComingSoon && (
                         <Badge variant="secondary">Soon</Badge>
                       )}
                     </div>
-                    <p className="text-sm text-text-secondary-light leading-relaxed">
+                    <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark leading-relaxed">
                       {feat.description}
                     </p>
                   </div>

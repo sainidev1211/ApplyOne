@@ -4,6 +4,7 @@ import {
   IsNumber,
   IsOptional,
   IsEnum,
+  IsIn,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { PaymentMethod } from '@prisma/client';
@@ -22,6 +23,11 @@ export class CreatePaymentSessionDto {
   @IsOptional()
   @IsString()
   couponCode?: string;
+
+  @ApiPropertyOptional({enum:['DAY','MONTH']})
+  @IsOptional()
+  @IsIn(['DAY','MONTH'])
+  billingPeriod?: 'DAY'|'MONTH';
 
   @ApiProperty()
   @IsString()

@@ -10,6 +10,8 @@ export class Subscription {
 
   @Prop({ required: true }) userId: string;
   @Prop({ required: true }) planId: string;
+  @Prop({default:'MONTH',enum:['DAY','MONTH']}) billingPeriod?: string;
+  @Prop({enum:['free','professional','premium','elite']}) serviceTier?: string;
 
   @Prop() startDate?: Date;
   @Prop() expiresAt?: Date;

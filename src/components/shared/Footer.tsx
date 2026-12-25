@@ -17,7 +17,7 @@ export function Footer() {
               <Logo showTagline={true} />
             </Link>
             <p className="text-sm text-text-secondary-light leading-relaxed mt-3">
-              Simplify your job application campaign. Apply once, access verified opportunities everywhere, and get matched to jobs matching your profile.
+              Simplify your job application campaign. Browse real employer listings, organize your applications and use paid automation when available.
             </p>
           </div>
 
@@ -27,6 +27,7 @@ export function Footer() {
               Product
             </h3>
             <ul className="space-y-2">
+              <li><Link to="/job-application-automation" className="text-sm text-text-secondary-light hover:text-primary">Job application automation</Link></li>
               {NAVIGATION_LINKS.footer.product.map((link) => (
                 <li key={link.label}>
                   <a

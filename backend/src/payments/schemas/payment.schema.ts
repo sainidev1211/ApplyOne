@@ -11,13 +11,15 @@ export class Payment {
   @Prop() userId: string;
   @Prop() subscriptionId: string;
   @Prop() planId: string;
+  @Prop({default:'MONTH',enum:['DAY','MONTH']}) billingPeriod?: string;
 
   @Prop({ required: true }) amount: number;
   @Prop({ default: 'INR' }) currency: string;
 
+  @Prop({ default: false }) testMode?: boolean;
   @Prop() razorpayOrderId?: string;
   @Prop() razorpayPaymentId?: string;
-  @Prop() status?: string; // PENDING, SUCCESS, FAILED, REFUNDED
+  @Prop() status?: string; // PENDING, CAPTURE_VERIFIED, SUCCESS, FAILED, REFUNDED, TEST_CAPTURED
 
   @Prop() paidAt?: Date;
   @Prop() verifiedAt?: Date;

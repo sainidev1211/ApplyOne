@@ -61,7 +61,6 @@ function toAuthSession(payload: any): AuthSession {
     user: {
       id: user.id,
       email: user.email,
-      email_confirmed_at: new Date().toISOString(),
     },
     session: {
       access_token: payload.accessToken,
@@ -79,9 +78,13 @@ async function request(path: string, init: RequestInit): Promise<any> {
 }
 
 export const authClient = {
-  async signIn(email: string, password: string): Promise<ServiceResponse<AuthSession & { needsProfileCompletion?: boolean }>> {
+  async signOut(token?:string):Promise<boolean>{
+    if(!token)return true;
+    try{await request('/auth/logout',{method:'POST',headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(5000)});return true;}catch{return false;}
+  },
+  async signIn(email: string, password: string, adminOnly = false): Promise<ServiceResponse<AuthSession & { needsProfileCompletion?: boolean }>> {
     try {
-      const payload = await request('/auth/login', {
+      const payload = await request(adminOnly ? '/auth/admin/login' : '/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -111,6 +114,10 @@ export const authClient = {
     } catch (error: any) {
       return { success: false, data: null, error: error.message, message: error.message };
     }
+  },
+
+  async googleConfig(signal?: AbortSignal): Promise<{ enabled: boolean; clientId: string | null }> {
+    return await request('/auth/google/config', { method: 'GET', signal });
   },
 
   async googleAuth(credential: string): Promise<ServiceResponse<AuthSession & { needsProfileCompletion?: boolean }>> {

@@ -5,19 +5,20 @@ import { useAuthStore } from '@/store/authStore';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import WorkflowOverview from '@/components/shared/WorkflowOverview';
+import DashboardJobs from '@/components/shared/DashboardJobs';
+import SavedJobsWatchlist from '@/components/shared/SavedJobsWatchlist';
 import { SEO } from '@/components/shared/SEO';
 import { PageSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState, ErrorState } from '@/components/ui/States';
 import { toast } from '@/store/toastStore';
-import { usersApi, resumeApi, DashboardData, Application, Resume, plansApi, paymentsApi, subscriptionsApi, AdminManagedApplication } from '@/services/api/apiClient';
-import RazorpayCheckout from '@/components/ui/RazorpayCheckout';
+import { usersApi, resumeApi, DashboardData, Resume, AdminManagedApplication } from '@/services/api/apiClient';
 import { getStoredSession } from '@/services/authClient';
 import { ROUTES } from '@/config/appConfig';
 
 // Map backend status enum to display status
 function mapStatus(status: string): 'applied' | 'interviewing' | 'offered' | 'rejected' | 'pending' {
   switch (status) {
-    case 'APPLYING':
     case 'APPLIED':
       return 'applied';
     case 'INTERVIEW':
@@ -53,12 +54,12 @@ export default function Dashboard() {
   const { user } = useAuthStore();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [watchlistRevision,setWatchlistRevision]=useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   // adminApps: applications pushed by admin (new format)
   const [adminApps, setAdminApps] = useState<AdminManagedApplication[]>([]);
-  const [applications, setApplications] = useState<Application[]>([]);
   const [activeResume, setActiveResume] = useState<Resume | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedApp, setSelectedApp] = useState<any | null>(null);
@@ -66,12 +67,10 @@ export default function Dashboard() {
   const [uploadingResume, setUploadingResume] = useState(false);
   const [localResumeError, setLocalResumeError] = useState<string | null>(null);
   const [profileData, setProfileData] = useState<any>(null);
-  const [subscription, setSubscription] = useState<any | null>(null);
-  const [plans, setPlans] = useState<any[]>([]);
   const latestRequest = useRef(0);
   // The persisted dashboard payload is the canonical application collection.
   // Retain the legacy list only for older API deployments that have not sent it yet.
-  const allApps = adminApps.length > 0 ? adminApps : applications;
+  const allApps = adminApps;
 
   const loadData = useCallback(async (isManualRefresh = false) => {
     const requestId = ++latestRequest.current;
@@ -83,22 +82,12 @@ export default function Dashboard() {
     }
     if (!isManualRefresh) setError(null);
     try {
-      // Fetch profile data
-      let profile = null;
-      try {
-        profile = await usersApi.getProfile();
-        if (requestId === latestRequest.current) setProfileData(profile);
-      } catch (err) {
-        console.warn('[Demo Mode] Profile fetch failed');
-      }
-
-      const [dashRes, resumesRes, plansRes, paymentsRes, subRes] = await Promise.allSettled([
-        usersApi.getDashboard(),
-        resumeApi.getAll(),
-        plansApi.getPublic(),
-        paymentsApi.getHistory(),
-        subscriptionsApi.getCurrent(),
+      // Independent resources load in parallel; billing is not a dashboard dependency.
+      const [profileRes, dashRes, resumesRes] = await Promise.allSettled([
+        usersApi.getProfile(), usersApi.getDashboard(isManualRefresh), resumeApi.getAll(),
       ]);
+      if (requestId !== latestRequest.current) return;
+      if (profileRes.status === 'fulfilled') setProfileData(profileRes.value);
 
       if (dashRes.status === 'fulfilled' && dashRes.value) {
         const dashData: DashboardData = dashRes.value;
@@ -121,17 +110,6 @@ export default function Dashboard() {
       }
       if (resumeData && requestId === latestRequest.current) setActiveResume(resumeData);
 
-      if (plansRes.status === 'fulfilled' && Array.isArray(plansRes.value)) {
-        if (requestId === latestRequest.current) setPlans(plansRes.value);
-      }
-
-      if (subRes.status === 'fulfilled' && subRes.value) {
-        if (requestId === latestRequest.current) setSubscription(subRes.value);
-      } else if (paymentsRes.status === 'fulfilled' && Array.isArray(paymentsRes.value)) {
-        const payments = paymentsRes.value as any[];
-        const success = payments.find((p) => p.status === 'SUCCESS');
-        if (success && success.subscription && requestId === latestRequest.current) setSubscription(success.subscription);
-      }
     } catch (err: any) {
       if (!isManualRefresh) {
         if (requestId === latestRequest.current) setError(err?.message || 'Unable to load your applications. Please try again.');
@@ -170,25 +148,7 @@ export default function Dashboard() {
     return { thisWeek, thisWeekTotal, diff: thisWeekTotal - lastWeekTotal };
   };
   const weeklyStats = getWeeklyStats();
-  const daysRemaining = subscription && subscription.expiresAt ? Math.max(0, Math.ceil((new Date(subscription.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 0;
-  const progressPercent = subscription && subscription.startDate && subscription.expiresAt ? Math.min(100, Math.max(0, ((Date.now() - new Date(subscription.startDate).getTime()) / (new Date(subscription.expiresAt).getTime() - new Date(subscription.startDate).getTime())) * 100)) : 0;
-
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const isSubscriptionUsable = Boolean(
-    subscription &&
-    subscription.status === 'ACTIVE' &&
-    new Date(subscription.expiresAt || 0).getTime() > Date.now(),
-  );
-
-  useEffect(() => {
-    if (!loading && !isSubscriptionUsable) {
-      navigate(ROUTES.SUBSCRIPTIONS, { replace: true });
-    }
-  }, [loading, isSubscriptionUsable, navigate]);
+  useEffect(() => { loadData(); }, [loadData]);
 
   const handleResumeFileSelected = async (file: File) => {
     const maxSizeBytes = 5 * 1024 * 1024;
@@ -308,10 +268,10 @@ export default function Dashboard() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight text-text-primary-light dark:text-text-primary-dark">
-              Job Applications
+              Career Workspace
             </h1>
             <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark mt-1">
-              Active application campaigns for:{' '}
+              Career workspace for:{' '}
               <span className="font-semibold">
                 {dashboard?.userInfo?.fullName || user?.email} ({dashboard?.userInfo?.accountType || '—'})
               </span>
@@ -334,17 +294,23 @@ export default function Dashboard() {
                 </span>
               ) : 'Refresh'}
             </Button>
-            <Button variant="gradient" size="sm">
-              New Application Campaign
+            <Button variant="gradient" size="sm" onClick={()=>navigate(ROUTES.MANUAL_APPLY)}>
+              Manual Apply
             </Button>
+            <Button variant="outline" size="sm" onClick={()=>navigate(ROUTES.AUTOMATION)}>Automation</Button>
           </div>
         </div>
 
-        {/* Dashboard Metrics Grid — real data from backend */}
+        <WorkflowOverview summary={dashboard?.agentActivity} />
+        {dashboard?.recommendedPlan&&dashboard.recommendedPlan!=='free'&&dashboard.currentPlan?.toLowerCase()!==dashboard.recommendedPlan&&<Card className="p-4 border-primary/30"><p className="text-sm font-semibold">Recommended plan: {dashboard.recommendedPlan[0].toUpperCase()+dashboard.recommendedPlan.slice(1)}</p><p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">This is a recommendation, not a payment or an automatic plan change.</p><Button size="sm" variant="outline" className="mt-2" onClick={()=>navigate(ROUTES.SUBSCRIPTIONS+'?plan='+dashboard.recommendedPlan)}>Compare plan</Button></Card>}
+        <DashboardJobs key={user?.id} onSavedChange={()=>setWatchlistRevision(n=>n+1)} />
+        <SavedJobsWatchlist key={user?.id+'-'+watchlistRevision} />
+        <div><h2 className="text-xl font-bold">Managed campaign records</h2><p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">Existing administrator-entered counts are preserved and are not independently verified agent submissions.</p></div>
+        {/* Historical dashboard metrics — admin-managed, separate from verified activity */}
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-6">
           <Card className="p-6">
             <div className="flex justify-between items-start">
-              <span className="text-sm font-semibold text-text-secondary-light dark:text-text-secondary-dark">Total Submitted</span>
+              <span className="text-sm font-semibold text-text-secondary-light dark:text-text-secondary-dark">Managed Applications</span>
               <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 dark:bg-blue-900/25 dark:text-blue-300">Live</span>
             </div>
             <p title={String(stats.applications)} className="mt-2 break-words text-2xl font-bold leading-snug text-text-primary-light dark:text-text-primary-dark sm:text-3xl">{stats.applications}</p>
@@ -385,9 +351,9 @@ export default function Dashboard() {
             <Card className="p-6 border border-border-light dark:border-border-dark bg-white dark:bg-card-dark shadow-sm">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark">Submissions This Week</h3>
+                  <h3 className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark">Managed Activity This Week</h3>
                   <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mt-0.5">
-                    Live candidate dispatch volume by day
+                    Managed application records by day
                   </p>
                 </div>
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
@@ -574,67 +540,15 @@ export default function Dashboard() {
             </Card>
 
 
-            {/* APPLYONE BY THE NUMBERS & SIMPLE PROCESS (Option 3 & Option 4) */}
-            <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-gradient-to-b from-white via-slate-50/40 to-blue-50/20 dark:from-card-dark dark:via-slate-900/90 dark:to-slate-950 p-6 shadow-sm space-y-6 overflow-hidden">
-              {/* Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
-                <div>
-                  <div className="text-xs uppercase font-extrabold tracking-wider text-blue-600 dark:text-cyan-400">
-                    ApplyOne by the Numbers
-                  </div>
-                  <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-1 tracking-tight">
-                    Delivering Results That Matter
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                    We focus on what counts — more applications, more interviews, and more opportunities.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => navigate(ROUTES.ATS_CHECKER)}
-                  className="text-xs font-semibold text-blue-600 dark:text-cyan-400 hover:underline flex items-center gap-1 whitespace-nowrap self-start sm:self-auto cursor-pointer"
-                >
-                  View Our Results →
-                </button>
-              </div>
-
-              {/* 5 Statistics Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-2 text-center border-t border-slate-100 dark:border-slate-800/80">
-                <div className="p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center">
-                  <span className="text-base mb-1">⭐</span>
-                  <span className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">25K+</span>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Happy Users</span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center">
-                  <span className="text-base mb-1">🚀</span>
-                  <span className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">98K+</span>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Applications Submitted</span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center">
-                  <span className="text-base mb-1">📅</span>
-                  <span className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">12.5K+</span>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Interviews Scheduled</span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center">
-                  <span className="text-base mb-1">🏆</span>
-                  <span className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">2.1K+</span>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Offers Secured</span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 flex flex-col items-center justify-center col-span-2 sm:col-span-1">
-                  <span className="text-base mb-1">🌍</span>
-                  <span className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">20+</span>
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Countries Worldwide</span>
-                </div>
-              </div>
-
-              {/* Simple Process. Powerful Results. (Option 4) */}
+            <Card className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-card-dark p-6 shadow-sm space-y-6 overflow-hidden">
+              {/* Application workflow (Option 4) */}
               <div className="pt-5 border-t border-slate-100 dark:border-slate-800/80 space-y-4 text-left">
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Simple Process. Powerful Results.
+                    Application workflow
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    We handle the heavy lifting so you can focus on preparing for interviews.
+                    With a paid automation entitlement, you can prepare matches and review each next step.
                   </p>
                 </div>
 
@@ -643,7 +557,7 @@ export default function Dashboard() {
                   <div className="p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900/50 relative">
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-xs font-bold text-blue-600 dark:text-cyan-400">01</span>
-                      <span className="text-sm">📄</span>
+
                     </div>
                     <div className="font-bold text-xs text-slate-900 dark:text-white">Share Your Profile</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">
@@ -655,11 +569,11 @@ export default function Dashboard() {
                   <div className="p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900/50 relative">
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">02</span>
-                      <span className="text-sm">🎯</span>
+
                     </div>
-                    <div className="font-bold text-xs text-slate-900 dark:text-white">We Find & Apply</div>
+                    <div className="font-bold text-xs text-slate-900 dark:text-white">Match & prepare</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                      Our team finds relevant jobs and applies on your behalf.
+                      Prepare matches, review details, and submit only through authorized integrations or employer forms.
                     </div>
                   </div>
 
@@ -667,11 +581,11 @@ export default function Dashboard() {
                   <div className="p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900/50 relative">
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-xs font-bold text-purple-600 dark:text-purple-400">03</span>
-                      <span className="text-sm">📈</span>
+
                     </div>
                     <div className="font-bold text-xs text-slate-900 dark:text-white">Track & Optimize</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                      We monitor responses and optimize your campaign.
+                      Track application status, review employer confirmations, and adjust your preferences.
                     </div>
                   </div>
 
@@ -679,11 +593,11 @@ export default function Dashboard() {
                   <div className="p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white dark:bg-slate-900/50 relative">
                     <div className="flex items-center justify-between mb-1.5">
                       <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">04</span>
-                      <span className="text-sm">🎉</span>
+
                     </div>
-                    <div className="font-bold text-xs text-slate-900 dark:text-white">Get Interviewed</div>
+                    <div className="font-bold text-xs text-slate-900 dark:text-white">Follow up</div>
                     <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                      You focus on interviews and landing the offer.
+                      Monitor outcomes and prepare for any interview invitations.
                     </div>
                   </div>
                 </div>
@@ -693,77 +607,12 @@ export default function Dashboard() {
 
           {/* Right Column: Subscription + Resume Manager Column */}
           <div className="space-y-6">
-            {/* Active Subscription Details */}
-            <Card className="p-6 border border-border-light dark:border-border-dark bg-white dark:bg-card-dark shadow-md relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-blue-500/10 to-transparent pointer-events-none" />
-              <h3 className="text-xs uppercase tracking-wider font-bold text-slate-400 mb-4">Active Subscription</h3>
-              {subscription && subscription.status === 'ACTIVE' ? (
-                <div className="space-y-4">
-                  <div>
-                    <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400">
-                      {subscription.plan?.name || 'Premium'} Plan
-                    </div>
-                    <div className="text-xs font-medium text-green-600 dark:text-green-400 mt-1 flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" /> Active
-                    </div>
-                  </div>
-                  
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div className="text-xs text-slate-500 dark:text-slate-400">Your plan will expire on</div>
-                    <div className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-0.5">
-                      {new Date(subscription.expiresAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}
-                    </div>
-                    <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 mt-1">
-                      {daysRemaining} days remaining
-                    </div>
-                  </div>
-
-                  <div className="pt-2">
-                    <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5">
-                      <div className="bg-blue-500 h-1.5 rounded-full transition-all" style={{ width: `${progressPercent}%` }} />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="text-sm">No active subscription — choose a plan below</div>
-                  <div className="grid grid-cols-1 gap-3 mt-3">
-                    {(plans.length ? plans : [{ id: 'professional', name: 'Professional', monthlyPrice: 999 }]).map((p: any) => (
-                      <div key={p.id} className="flex items-center justify-between">
-                        <div>
-                          <div className="font-semibold">{p.name}</div>
-                          <div className="text-xs text-text-secondary-light">{p.monthlyPrice ? `₹${p.monthlyPrice}` : '—'} / month</div>
-                        </div>
-                        <div>
-                          <RazorpayCheckout planId={p.id} onSuccess={async ()=>{ await loadData(); toast.success('Subscription activated'); }} onError={(e)=>toast.error(e?.message||'Payment failed')} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+            <Card className="p-6 border border-border-light dark:border-border-dark bg-white dark:bg-card-dark shadow-sm space-y-4">
+              <p className="text-xs uppercase tracking-wider font-bold text-primary">Career workspace</p>
+              <h3 className="text-xl font-bold text-text-primary-light dark:text-text-primary-dark">Ready for your next opportunity?</h3>
+              <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">Save time with matched roles, prepared applications, duplicate checks and verified activity. Free manual tools stay available; the independent agent requires a verified paid plan.</p>
+              <Button onClick={() => navigate(ROUTES.SUBSCRIPTIONS)} className="w-full">Try automation from ₹12/day</Button><Button variant="outline" onClick={() => navigate(ROUTES.AUTOMATION)} className="w-full">Open Application Agent</Button>
             </Card>
-
-            {/* Application Usage */}
-            {subscription && subscription.status === 'ACTIVE' && (
-              <Card className="p-6 border border-border-light dark:border-border-dark bg-white dark:bg-card-dark shadow-md">
-                <h3 className="text-xs uppercase tracking-wider font-bold text-slate-400 mb-4">Application Usage</h3>
-                <div className="space-y-4 text-sm">
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-600 dark:text-slate-300">Credits Remaining</span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">{subscription.remainingJobCredits || 0}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-600 dark:text-slate-300">Applications Used</span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">{stats.applications}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-600 dark:text-slate-300">Monthly Limit</span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">{subscription.plan?.jobCredits || 'Unlimited'}</span>
-                  </div>
-                </div>
-              </Card>
-            )}
 
             {/* Tips to Improve */}
             <Card className="p-6 border border-border-light dark:border-border-dark bg-white dark:bg-card-dark shadow-md">
@@ -788,7 +637,7 @@ export default function Dashboard() {
               </ul>
             </Card>
 
-            <Card className="p-6 border border-border-light dark:border-border-dark bg-white dark:bg-card-dark shadow-md flex flex-col justify-between">
+            <Card id="resume" className="p-6 border border-border-light dark:border-border-dark bg-white dark:bg-card-dark shadow-md flex flex-col justify-between scroll-mt-6">
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <span className="text-xs uppercase font-bold tracking-wider text-primary dark:text-blue-400 bg-blue-50 dark:bg-blue-950/40 px-2.5 py-1 rounded-full">
@@ -804,14 +653,14 @@ export default function Dashboard() {
                   My Resume
                 </h3>
                 <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mt-1 leading-relaxed">
-                  Your resume is matched dynamically against listings to evaluate ATS compliance.
+                  Compare your résumé with an actual employer description to evaluate alignment.
                 </p>
 
                 {/* Current Resume details */}
                 {activeResume ? (
                   <div className="mt-5 p-3 rounded-lg border border-border-light dark:border-border-dark bg-slate-50 dark:bg-bg-dark flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-2xl flex-shrink-0">📄</span>
+
                       <div className="min-w-0">
                         <span className="text-xs font-semibold text-text-primary-light dark:text-text-primary-dark truncate block">
                           {getResumeFileName(activeResume)}
@@ -957,12 +806,12 @@ export default function Dashboard() {
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="rounded-3xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-gradient-to-b from-white via-slate-50/50 to-blue-50/20 dark:from-card-dark dark:via-slate-900/90 dark:to-slate-950 p-7 sm:p-10 shadow-xl shadow-slate-200/40 dark:shadow-none space-y-8"
+          className="rounded-3xl overflow-hidden border border-slate-200/80 dark:border-slate-800 bg-gradient-to-b from-white via-slate-50/50 to-blue-50/20 dark:from-card-dark dark:via-slate-900/90 dark:to-slate-950 p-5 sm:p-7 shadow-sm dark:shadow-none space-y-8"
         >
           {/* Top Banner Announcement */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-purple-500/10 border border-blue-200/60 dark:border-blue-900/40">
             <div className="flex items-center gap-3">
-              <span className="text-2xl flex-shrink-0 animate-bounce">🚀</span>
+
               <div>
                 <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                   We're building the future of smarter job searching.
@@ -972,7 +821,7 @@ export default function Dashboard() {
                 </p>
               </div>
             </div>
-            <span className="text-xs font-semibold text-primary dark:text-cyan-400 whitespace-nowrap bg-white dark:bg-slate-800 px-3 py-1.5 rounded-xl shadow-sm border border-slate-200/60 dark:border-slate-700">
+            <span className="text-xs font-semibold text-primary dark:text-cyan-400 break-words bg-white dark:bg-slate-800 px-3 py-1.5 rounded-xl shadow-sm border border-slate-200/60 dark:border-slate-700">
               More powerful career tools are coming soon
             </span>
           </div>
@@ -991,7 +840,7 @@ export default function Dashboard() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 flex-shrink-0">
+            <div className="flex flex-wrap items-center gap-3">
               <Button
                 variant="gradient"
                 size="md"
@@ -1015,9 +864,7 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 text-left">
             {/* Feature 1 */}
             <div className="group p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/60 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
-                🎯
-              </div>
+
               <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                 Smart Job Matching
               </h3>
@@ -1028,9 +875,7 @@ export default function Dashboard() {
 
             {/* Feature 2 */}
             <div className="group p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/60 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300">
-              <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
-                📊
-              </div>
+
               <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                 ATS-Powered Resume Insights
               </h3>
@@ -1041,9 +886,7 @@ export default function Dashboard() {
 
             {/* Feature 3 */}
             <div className="group p-5 rounded-2xl border border-slate-200/70 dark:border-slate-800/80 bg-white/80 dark:bg-slate-900/60 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
-                💼
-              </div>
+
               <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                 Application Management
               </h3>
@@ -1054,9 +897,7 @@ export default function Dashboard() {
 
             {/* Feature 4 */}
             <div className="group p-5 rounded-2xl border border-purple-200/60 dark:border-purple-900/40 bg-gradient-to-b from-purple-50/30 to-white dark:from-purple-950/20 dark:to-slate-900/60 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
-              <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center text-xl mb-4 group-hover:scale-110 transition-transform">
-                ✨
-              </div>
+
               <div className="flex items-center gap-1.5">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-purple-600 dark:group-hover:text-purple-400 transition-colors">
                   AI Resume

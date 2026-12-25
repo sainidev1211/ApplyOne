@@ -5,6 +5,13 @@ import {
   IsNumber,
   IsObject,
   IsUrl,
+  IsArray,
+  ArrayMaxSize,
+  MaxLength,
+  Min,
+  Max,
+  IsIn,
+  IsInt,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -16,7 +23,7 @@ export class UpdateProfileDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
+  @IsIn(['STUDENT','FRESHER','PROFESSIONAL'])
   accountType?: string;
 
   @ApiPropertyOptional()
@@ -41,7 +48,9 @@ export class UpdateProfileDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsNumber()
+  @IsNumber({allowNaN:false,allowInfinity:false})
+  @Min(0)
+  @Max(80)
   experienceYears?: number;
 
   @ApiPropertyOptional()
@@ -91,11 +100,33 @@ export class UpdateProfileDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(0)
+  @Max(730)
   noticePeriodDays?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   workAuthorization?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  education?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  qualifications?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsString({each:true})
+  @MaxLength(80,{each:true})
+  skills?: string[];
 }

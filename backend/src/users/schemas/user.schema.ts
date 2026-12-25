@@ -84,6 +84,9 @@ export class User {
   @Prop()
   passwordHash?: string;
 
+  @Prop({ default: 0 })
+  authVersion?: number;
+
   @Prop({ default: 'PASSWORD' })
   authProvider: 'PASSWORD' | 'GOOGLE';
 
@@ -104,6 +107,19 @@ export class User {
 
   @Prop()
   resumePath?: string;
+
+  // Explicit candidate-confirmed facts. Optional values stay unknown until supplied.
+  @Prop() education?: string;
+  @Prop() qualifications?: string;
+  @Prop({ type: [String], default: [] }) skills?: string[];
+  @Prop() currentCompany?: string;
+  @Prop() currentPosition?: string;
+  @Prop() experienceYears?: number;
+  @Prop() country?: string;
+  @Prop() city?: string;
+  @Prop() timezone?: string;
+  @Prop() noticePeriodDays?: number;
+  @Prop() workAuthorization?: string;
 
   @Prop()
   bio?: string;

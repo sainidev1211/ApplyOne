@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ROUTES } from '@/config/appConfig';
 import { useAuthStore } from '@/store/authStore';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -7,12 +9,13 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { SEO } from '@/components/shared/SEO';
 import { toast } from '@/store/toastStore';
 import { motion } from 'framer-motion';
-import { usersApi, authApi, aiApi, resumeApi } from '@/services/api/apiClient';
+import { usersApi, authApi, operationalSheetsApi, type OperationalSheetsConsent } from '@/services/api/apiClient';
 
-type SettingsTab = 'personal' | 'preferences';
+type SettingsTab = 'personal' | 'preferences' | 'security';
 
 export default function Settings() {
-  const { profile, user, updateProfile } = useAuthStore();
+  const { profile, user, updateProfile, signOut } = useAuthStore();
+  const navigate=useNavigate();
   const [activeTab, setActiveTab] = useState<SettingsTab>('personal');
   const [saving, setSaving] = useState(false);
   const [profileLoading, setProfileLoading] = useState(true);
@@ -24,6 +27,31 @@ export default function Settings() {
   const [bio, setBio] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
   const [githubUrl, setGithubUrl] = useState('');
+  const [education,setEducation]=useState('');
+  const [qualifications,setQualifications]=useState('');
+  const [skills,setSkills]=useState('');
+  const [experienceYears,setExperienceYears]=useState('');
+  const [currentCompany,setCurrentCompany]=useState('');
+  const [currentPosition,setCurrentPosition]=useState('');
+  const [country,setCountry]=useState('');
+  const [city,setCity]=useState('');
+  const [noticePeriodDays,setNoticePeriodDays]=useState('');
+  const [workAuthorization,setWorkAuthorization]=useState('');
+  const [industries,setIndustries]=useState('');
+  const [sponsorship,setSponsorship]=useState<boolean|null>(null);
+  const [loadError,setLoadError]=useState('');
+  const [sheetConsent,setSheetConsent]=useState<OperationalSheetsConsent|null>(null);
+  const [sheetError,setSheetError]=useState('');
+  const [sheetBusy,setSheetBusy]=useState(false);
+  useEffect(()=>{let live=true;operationalSheetsApi.consent().then(x=>{if(live)setSheetConsent(x)}).catch(()=>{if(live)setSheetError('Operational sharing status unavailable.')});return()=>{live=false};},[]);
+  const changeSheetConsent=async(enabled:boolean)=>{
+    if(!sheetConsent||sheetBusy)return;
+    if(enabled&&!window.confirm(sheetConsent.notice))return;
+    setSheetBusy(true);setSheetError('');
+    try{setSheetConsent(await operationalSheetsApi.setConsent(enabled,sheetConsent.noticeVersion));}
+    catch(e){setSheetError((e as Error).message);}
+    finally{setSheetBusy(false);}
+  };
 
   // --- Security State ---
   const [currentPassword, setCurrentPassword] = useState('');
@@ -32,13 +60,11 @@ export default function Settings() {
   const [passwordLoading, setPasswordLoading] = useState(false);
 
   // --- Preferences State ---
-  const [automationEnabled, setAutomationEnabled] = useState(true);
   const [dailyAlerts, setDailyAlerts] = useState(true);
   const [minSalary, setMinSalary] = useState('');
   const [prefLoading, setPrefLoading] = useState(false);
-  const [generatingBio, setGeneratingBio] = useState(false);
 
-  // Load profile with demo fallback
+  // Load authoritative profile, failing closed on read errors
   useEffect(() => {
     const load = async () => {
       setProfileLoading(true);
@@ -49,9 +75,20 @@ export default function Settings() {
         setAccountType(liveProfile.accountType || profile?.account_type || 'Professional');
         setBio((liveProfile as any).bio || '');
         setLinkedinUrl((liveProfile as any).linkedinUrl || '');
-        setGithubUrl((liveProfile as any).githubUrl || '');
+        setGithubUrl(liveProfile.githubUrl || '');
+        setEducation(liveProfile.education || '');
+        setQualifications(liveProfile.qualifications || '');
+        setSkills((liveProfile.skills || []).join(', '));
+        setExperienceYears(liveProfile.experienceYears==null?'':String(liveProfile.experienceYears));
+        setCurrentCompany(liveProfile.currentCompany||'');
+        setCurrentPosition(liveProfile.currentPosition||'');
+        setCountry(liveProfile.country||'');
+        setCity(liveProfile.city||'');
+        setNoticePeriodDays(liveProfile.noticePeriodDays==null?'':String(liveProfile.noticePeriodDays));
+        setWorkAuthorization(liveProfile.workAuthorization||'');
+        setLoadError('');
       } catch (err: any) {
-        console.warn('[Demo Mode] DB disconnected — using local profile session fallback in Settings.');
+        setLoadError('Could not load your current saved profile. Refresh before editing.');
         setFullName(profile?.full_name || '');
         setPhone(profile?.phone || '');
         setAccountType(profile?.account_type || 'Professional');
@@ -67,12 +104,13 @@ export default function Settings() {
       try {
         const prefs = await usersApi.getPreferences?.();
         if (prefs) {
-          setAutomationEnabled((prefs as any).automationEnabled ?? true);
           setDailyAlerts((prefs as any).dailyEmailAlerts ?? true);
-          setMinSalary(String((prefs as any).minimumSalary || ''));
+          setMinSalary(String((prefs as any).minimumSalary ?? ''));
+          setIndustries(((prefs as any).preferredIndustries||[]).join(', '));
+          setSponsorship(typeof (prefs as any).visaSponsorshipNeeded==='boolean'?(prefs as any).visaSponsorshipNeeded:null);
         }
       } catch {
-        console.warn('[Demo Mode] Preferences API fallback engaged.');
+        setLoadError('Could not read your current preferences. Refresh before editing.');
       }
     };
 
@@ -80,7 +118,7 @@ export default function Settings() {
     loadPrefs();
   }, [profile]);
 
-  // Handle Profile Update — persists to backend or updates local Zustand state in demo mode
+  // Save authoritative profile first, then update local account state
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim()) {
@@ -97,46 +135,20 @@ export default function Settings() {
         bio: bio || null,
         linkedinUrl: linkedinUrl || null,
         githubUrl: githubUrl || null,
+        education, qualifications,
+        skills:skills.split(',').map(x=>x.trim()).filter(Boolean),
+        experienceYears:experienceYears===''?null:Number(experienceYears),
+        currentCompany,currentPosition,country,city,
+        noticePeriodDays:noticePeriodDays===''?null:Number(noticePeriodDays),
+        workAuthorization,
       } as any);
 
       await updateProfile({ full_name: updated.fullName, phone: updated.phone, account_type: updated.accountType as any });
       toast.success('Your profile changes have been saved.', 'Profile Updated');
     } catch (err: any) {
-      console.warn('[Demo Mode] Backend profile save unavailable — updating local store in memory.');
-      await updateProfile({ full_name: fullName, phone: phone || undefined, account_type: accountType as any });
-      toast.success('Your profile changes have been saved (In-Memory).', 'Profile Updated');
+      toast.error(err.message || 'Profile was not saved.', 'Save failed');
     } finally {
       setSaving(false);
-    }
-  };
-
-  // Handle Password Change
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      toast.error('Please fill in all password fields.', 'Input Error');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error('New passwords do not match.', 'Match Error');
-      return;
-    }
-
-    setPasswordLoading(true);
-    try {
-      await authApi.changePassword(currentPassword, newPassword);
-      toast.success('Password updated successfully.', 'Credentials Reset');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } catch (err: any) {
-      console.warn('[Demo Mode] Password change API call unavailable — simulating success.');
-      toast.success('Password updated successfully (Demo Mode).', 'Credentials Reset');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } finally {
-      setPasswordLoading(false);
     }
   };
 
@@ -159,7 +171,8 @@ export default function Settings() {
     setPasswordLoading(true);
     try {
       await authApi.changePassword(currentPassword, newPassword);
-      toast.success('Password updated successfully.', 'Credentials Reset');
+      toast.success('Password updated. Sign in again to continue.', 'Credentials Reset');
+      await signOut(); navigate(ROUTES.LOGIN,{replace:true});
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
@@ -176,9 +189,10 @@ export default function Settings() {
     setPrefLoading(true);
     try {
       await usersApi.updatePreferences?.({
-        automationEnabled,
       dailyEmailAlerts: dailyAlerts,
-      minimumSalary: minSalary ? Number(minSalary) : undefined,
+      minimumSalary: minSalary===''?null:Number(minSalary),
+      preferredIndustries:industries.split(',').map(x=>x.trim()).filter(Boolean),
+      visaSponsorshipNeeded:sponsorship,
       } as any);
       toast.success('Preferences updated successfully.', 'Preferences Saved');
     } catch (err: any) {
@@ -188,39 +202,6 @@ export default function Settings() {
     }
   };
 
-  // Handle Bio Generation from Resume using AI
-  const handleGenerateBioFromResume = async () => {
-    try {
-      setGeneratingBio(true);
-      // Fetch active resume
-      const resumes = await resumeApi.getAll();
-      const activeResume = resumes.find((r) => r.isDefault) || resumes[0];
-      
-      if (!activeResume) {
-        toast.error('Please upload a resume first to generate your bio.', 'No Resume Found');
-        setGeneratingBio(false);
-        return;
-      }
-
-      // For now, we'll use the filename as a placeholder since we don't have resume text extraction
-      // In production, extract text from PDF/DOC and send it
-      const generatedBioResult = await aiApi.generateBio(`Resume: ${activeResume.fileName}`);
-      
-      if (generatedBioResult.content) {
-        setBio(generatedBioResult.content);
-        toast.success('Bio generated from your resume using AI!', 'Bio Generated');
-      } else {
-        toast.error('Could not generate bio from resume.', 'Generation Failed');
-      }
-    } catch (err: any) {
-      console.warn('[Demo Mode] AI bio generation unavailable.');
-      // Demo fallback: generate a sample bio
-      setBio('Professional with expertise in multiple domains and a passion for growth and continuous learning.');
-      toast.success('Bio generated (Demo Mode).', 'Bio Generated');
-    } finally {
-      setGeneratingBio(false);
-    }
-  };
 
   return (
     <>
@@ -242,7 +223,7 @@ export default function Settings() {
 
           {/* Side Menu Tab Selector */}
           <Card className="w-full md:w-64 p-3 border border-border-light dark:border-border-dark bg-white dark:bg-card-dark flex flex-row md:flex-col gap-1.5 overflow-x-auto md:overflow-visible shadow-sm">
-            {(['personal', 'preferences'] as SettingsTab[]).map((tab) => (
+            {(['personal', 'preferences', 'security'] as SettingsTab[]).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -252,8 +233,8 @@ export default function Settings() {
                     : 'text-text-secondary-light dark:text-text-secondary-dark hover:bg-bg-alt-light dark:hover:bg-bg-alt-dark'
                 }`}
               >
-                <span>{tab === 'personal' ? '👤' : '⚙️'}</span>
-                <span>{tab === 'personal' ? 'Personal Details' : 'Preferences'}</span>
+                <span>{tab === 'personal' ? '👤' : tab === 'security' ? '🔐' : '⚙️'}</span>
+                <span>{tab === 'personal' ? 'Personal Details' : tab === 'security' ? 'Security' : 'Preferences'}</span>
               </button>
             ))}
           </Card>
@@ -261,6 +242,7 @@ export default function Settings() {
           {/* Form Content Area */}
           <div className="flex-1 w-full">
 
+            {activeTab==='security'&&<Card className="p-6 space-y-4"><h2 className="text-xl font-bold">Change password</h2><p className="text-sm">Changing your password signs you out of previous sessions. Google-only accounts sign in using Google.</p><form className="space-y-4" onSubmit={handleUpdatePassword}><Input label="Current password" type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required/><Input label="New password" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} required/><Input label="Confirm new password" type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} required/><Button type="submit" loading={passwordLoading}>Change password</Button></form></Card>}
             {/* TAB 1: PERSONAL DETAILS */}
             {activeTab === 'personal' && (
               <Card className="p-6 md:p-8 border border-border-light dark:border-border-dark bg-white dark:bg-card-dark shadow-md text-left">
@@ -273,6 +255,7 @@ export default function Settings() {
                   </p>
                 </div>
 
+                {loadError && <p role="alert" className="text-sm text-red-700 mb-3">{loadError}</p>}
                 {profileLoading ? (
                   <div className="flex items-center gap-3 py-8">
                     <div className="h-5 w-5 border-2 border-primary border-t-transparent rounded-full animate-spin" />
@@ -309,21 +292,7 @@ export default function Settings() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <label className="text-sm font-semibold text-text-primary-light dark:text-text-primary-dark">Bio</label>
-                        <button
-                          type="button"
-                          onClick={handleGenerateBioFromResume}
-                          disabled={generatingBio}
-                          className="text-xs font-semibold px-2 py-1 rounded bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-900/60 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1"
-                        >
-                          {generatingBio ? (
-                            <>
-                              <span className="h-3 w-3 border-2 border-blue-700 dark:border-blue-300 border-t-transparent rounded-full animate-spin" />
-                              Generating...
-                            </>
-                          ) : (
-                            <>✨ Generate from Resume</>
-                          )}
-                        </button>
+
                       </div>
                       <Input
                         label=""
@@ -333,7 +302,7 @@ export default function Settings() {
                         id="bio"
                       />
                       <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mt-1">
-                        💡 Click "Generate from Resume" or manually enter your professional summary.
+                        Write a short, factual professional summary based on your experience.
                       </p>
                     </div>
 
@@ -354,9 +323,25 @@ export default function Settings() {
                       />
                     </div>
 
+                    <fieldset className="border-t border-border-light dark:border-border-dark pt-5 space-y-4">
+                      <legend className="font-semibold text-sm">Confirmed career information</legend>
+                      <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">Only enter information you know to be true. Leave unknown facts blank; the agent will request clarification when needed.</p>
+                      <Input label="Education" value={education} onChange={e=>setEducation(e.target.value)} maxLength={2000}/>
+                      <Input label="Qualifications and certifications" value={qualifications} onChange={e=>setQualifications(e.target.value)} maxLength={2000}/>
+                      <Input label="Confirmed skills (comma-separated)" value={skills} onChange={e=>setSkills(e.target.value)} maxLength={3200}/>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <Input label="Professional experience (years)" type="number" min={0} max={80} step="0.1" value={experienceYears} onChange={e=>setExperienceYears(e.target.value)}/>
+                        <Input label="Notice period (days)" type="number" min={0} max={730} value={noticePeriodDays} onChange={e=>setNoticePeriodDays(e.target.value)}/>
+                        <Input label="Current or recent company" value={currentCompany} onChange={e=>setCurrentCompany(e.target.value)}/>
+                        <Input label="Current or recent role" value={currentPosition} onChange={e=>setCurrentPosition(e.target.value)}/>
+                        <Input label="Country" value={country} onChange={e=>setCountry(e.target.value)}/>
+                        <Input label="City" value={city} onChange={e=>setCity(e.target.value)}/>
+                      </div>
+                      <Input label="Work authorization (country and conditions)" value={workAuthorization} onChange={e=>setWorkAuthorization(e.target.value)} maxLength={500}/>
+                    </fieldset>
                     <div className="space-y-1.5 text-left">
                       <label className="text-xs font-semibold text-text-secondary-light dark:text-text-secondary-dark">
-                        Campaign Matching Tier
+                        Account type
                       </label>
                       <select
                         value={accountType}
@@ -370,7 +355,7 @@ export default function Settings() {
                     </div>
 
                     <div className="pt-4 border-t border-border-light dark:border-border-dark flex justify-end">
-                      <Button type="submit" variant="gradient" disabled={saving}>
+                      <Button type="submit" variant="gradient" disabled={saving||!!loadError}>
                         {saving ? 'Saving Profile...' : 'Save Changes'}
                       </Button>
                     </div>
@@ -395,12 +380,14 @@ export default function Settings() {
 
                 <form onSubmit={handleSavePreferences} className="space-y-5">
                   <div className="space-y-3.5 pt-2">
-                    <Checkbox
-                      label="Enable Automated Application Dispatching"
-                      id="pref-dispatch"
-                      checked={automationEnabled}
-                      onChange={(e) => setAutomationEnabled(e.target.checked)}
-                    />
+                    <Link to={ROUTES.AUTOMATION} className="block text-primary text-sm font-semibold underline">Manage matching and application-agent consent</Link>
+                    <div className="rounded-xl border border-border-light dark:border-border-dark p-4 space-y-3">
+                      <h4 className="text-sm font-semibold">Private operational workbook</h4>
+                      <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">{sheetConsent?.notice||'Operational workbook consent is separate from employer submission consent.'}</p>
+                      <p className="text-xs font-medium">{sheetConsent?.configured?'Private integration configured':sheetConsent?'Integration unavailable; no live sync configured':'Checking status…'} · {sheetConsent?.enabled?'Consent enabled':'Not opted in'}</p>
+                      {sheetError&&<p role="alert" className="text-xs text-red-700">{sheetError}</p>}
+                      {sheetConsent&&<Button type="button" variant="outline" size="sm" disabled={sheetBusy} onClick={()=>changeSheetConsent(!sheetConsent.enabled)}>{sheetConsent.enabled?'Withdraw workbook consent':'Opt in to workbook sharing'}</Button>}
+                    </div>
                     <Checkbox
                       label="Receive Daily Email Summaries for New Matches"
                       id="pref-alerts"
@@ -418,8 +405,16 @@ export default function Settings() {
                     id="minSalary"
                   />
 
+                  <Input label="Preferred industries (comma-separated)" value={industries} onChange={e=>setIndustries(e.target.value)}/>
+                  <label className="block text-sm">Visa sponsorship needed
+                    <select className="block mt-1 w-full rounded-lg border p-2 bg-transparent" value={sponsorship===null?'unknown':String(sponsorship)} onChange={e=>setSponsorship(e.target.value==='unknown'?null:e.target.value==='true')}>
+                      <option value="unknown">Not specified</option><option value="true">Yes</option><option value="false">No</option>
+                    </select>
+                  </label>
+                  <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">These are personal preferences, not permission to submit applications. Manage specific automation consent separately.</p>
+                  {loadError&&<p role="alert" className="text-sm text-red-700">{loadError}</p>}
                   <div className="pt-4 border-t border-border-light dark:border-border-dark flex justify-end">
-                    <Button type="submit" variant="gradient" disabled={prefLoading}>
+                    <Button type="submit" variant="gradient" disabled={prefLoading||!!loadError}>
                       {prefLoading ? 'Saving...' : 'Save Preferences'}
                     </Button>
                   </div>

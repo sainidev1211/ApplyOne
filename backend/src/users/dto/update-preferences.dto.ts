@@ -5,6 +5,10 @@ import {
   IsNumber,
   IsArray,
   IsEnum,
+  ArrayMaxSize,
+  MaxLength,
+  Min,
+  Max,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { EmploymentType } from '@prisma/client';
@@ -13,25 +17,33 @@ export class UpdatePreferencesDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(30)
   @IsString({ each: true })
+  @MaxLength(100,{each:true})
   preferredRoles?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(30)
   @IsString({ each: true })
+  @MaxLength(100,{each:true})
   preferredLocations?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(30)
   @IsString({ each: true })
+  @MaxLength(100,{each:true})
   preferredIndustries?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(30)
   @IsString({ each: true })
+  @MaxLength(100,{each:true})
   preferredCompanySize?: string[];
 
   @ApiPropertyOptional()
@@ -57,12 +69,16 @@ export class UpdatePreferencesDto {
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsNumber()
+  @IsNumber({allowNaN:false,allowInfinity:false})
+  @Min(0)
+  @Max(1000000000)
   minimumSalary?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsNumber()
+  @IsNumber({allowNaN:false,allowInfinity:false})
+  @Min(0)
+  @Max(1000000000)
   maximumSalary?: number;
 
   @ApiPropertyOptional()
