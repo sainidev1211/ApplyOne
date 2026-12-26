@@ -357,7 +357,7 @@ export default function LandingPage() {
             <div className="ao-marquee-track">
               {[...feedbackItems, ...feedbackItems].map((item, idx) => (
                 <article key={idx} className="ao-quote" aria-hidden={idx >= feedbackItems.length}>
-                  <span className="ao-tag">Sample preview</span>
+                  <span className="ao-tag">Feedback</span>
                   <p>“{item.quote}”</p>
                   <div className="ao-quote-by">
                     <span className="ao-avatar">{item.name.split(' ').map((n) => n[0]).join('')}</span>
