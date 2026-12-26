@@ -50,7 +50,7 @@ export default function Login() {
             label="Email Address"
             type="email"
             autoComplete="email"
-            placeholder="gamil@example.com"
+            placeholder="example@gmail.com"
             error={errors.email?.message}
             {...register('email')}
           />
