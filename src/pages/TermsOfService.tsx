@@ -57,12 +57,12 @@ export default function TermsOfService() {
                 3. Subscriptions, Pricing, and Credits
               </h2>
               <p className="text-sm md:text-base text-text-secondary-light leading-relaxed">
-                The candidate workspace is available without checkout. Professional, Premium and Elite automation plans are offered for 30 days when secure checkout is available. A verified captured payment is required for paid access; there is no automatic renewal. Existing subscription and payment records remain available.
+                The candidate workspace, job browsing, résumé and ATS guidance, saved jobs and manual application tracking remain free without checkout. When secure checkout is available, Professional, Premium and Elite automation plans are offered as one-time 24-hour passes (₹12, ₹16 and ₹20 — lasting 24 hours from verified payment, not until midnight) or 30-day plans (₹299, ₹399 and ₹499). A verified captured payment is required for paid access. There is no automatic renewal and day passes never convert automatically to monthly plans. Existing subscription, pass results and payment records remain available after expiry.
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-sm md:text-base text-text-secondary-light">
-                <li><strong>Credits:</strong> Preparation allowances are not guarantees of completed applications. Each candidate controls a daily limit.</li>
-                <li><strong>Cancellations:</strong> You can cancel your subscription at any time. Cancellation pauses paid access; free tools and application history remain available.</li>
-                <li><strong>Refunds:</strong> Contact support for a payment issue or refund request. Applicable statutory rights are unaffected.</li>
+                <li><strong>Allowances:</strong> Day-pass allowances apply across the entire 24-hour window (up to 10/15/25 matches and 2/3/5 application attempts). Monthly allowances apply per 30-day plan (up to 10/15/25 daily matches and 60/100/150 attempts). Preparation allowances are not guarantees of completed submissions or interviews.</li>
+                <li><strong>Cancellations:</strong> You can cancel paid access at any time. Cancellation ends paid automation access; free tools and application history remain available.</li>
+                <li><strong>Refunds:</strong> Contact support for a payment issue or refund request. Refunded captures revoke paid access. Applicable statutory rights are unaffected.</li>
               </ul>
             </section>
 

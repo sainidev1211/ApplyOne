@@ -4,7 +4,7 @@ import { ArrowDown, ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, ChevronD
 import { SEO } from '@/components/shared/SEO';
 import { StructuredData } from '@/components/shared/StructuredData';
 import { ROUTES } from '@/config/appConfig';
-import { previewTiers } from '@/config/pricing';
+import { previewTiers, dailyCost } from '@/config/pricing';
 import { useAuthStore } from '@/store/authStore';
 import './LandingPage.css';
 
@@ -24,7 +24,7 @@ const steps = [
 const questions = [
   { q: 'Is ApplyOne free to use?', a: 'Yes. Browse jobs, save your résumé, use ATS guidance and organize manual applications without a paid plan.' },
   { q: 'How does automation work?', a: 'With an active verified paid plan, matching and preparation follow your preferences and limits. External applications require an authorized channel, your consent and eligibility. Checkout and live automation depend on service availability.' },
-  { q: 'Do day passes renew automatically?', a: 'No. A day pass lasts 24 hours. Monthly plans last 30 days. There is no automatic renewal.' },
+  { q: 'Do day passes renew automatically?', a: 'No. A day pass lasts 24 real hours from verified payment (not just until midnight) and never converts to a monthly plan. Monthly plans last 30 days. There is no automatic renewal.' },
 ];
 
 function WorkspacePreview() {
@@ -95,7 +95,7 @@ export default function LandingPage() {
             <header className="ao-section-heading ao-pricing-heading"><div><span className="ao-eyebrow">Flexible plans</span><h2>Start free. Upgrade on your terms.</h2><p>Choose a 24-hour pass or a 30-day plan.</p></div><div className="ao-switch" role="group" aria-label="Billing period"><button type="button" aria-pressed={period === 'month'} onClick={() => setPeriod('month')}>Monthly</button><button type="button" aria-pressed={period === 'day'} onClick={() => setPeriod('day')}>24 hours</button></div></header>
             <div className="ao-plans">
               <article className="ao-plan"><span className="ao-plan-name">Free</span><div className="ao-price">₹0 <small>/ always</small></div><p>Find jobs and manage your search.</p><ul><li><Check size={15} /> Manual applications</li><li><Check size={15} /> Résumé & ATS guidance</li><li><Check size={15} /> Saved jobs & tracking</li></ul><Link className="ao-button ao-outline" to={start}>{user ? 'Open workspace' : 'Start free'}</Link></article>
-              {previewTiers.map(tier => <article className={'ao-plan' + (tier.id === 'premium' ? ' ao-plan-highlight' : '')} key={tier.id}><span className="ao-plan-name">{tier.name}</span><div className="ao-price">₹{period === 'month' ? tier.monthlyPrice : tier.dayPrice} <small>{period === 'month' ? '/ month' : '/ 24 hours'}</small></div><p>{tier.description}</p><ul><li><Check size={15} /> Everything in Free</li><li><Check size={15} /> Up to {tier.dailyMatches} daily matches</li><li><Check size={15} /> Up to {period === 'month' ? tier.monthlyApplications : tier.dayAttempts} {period === 'month' ? 'monthly' : 'day-pass'} attempts</li></ul><Link className={'ao-button ' + (tier.id === 'premium' ? 'ao-primary' : 'ao-outline')} to={(user ? ROUTES.SUBSCRIPTIONS : ROUTES.SIGNUP) + '?plan=' + tier.id + '&period=' + period}>View plan <ArrowRight size={15} /></Link></article>)}
+              {previewTiers.map(tier => <article className={'ao-plan' + (tier.id === 'premium' ? ' ao-plan-highlight' : '')} key={tier.id}><span className="ao-plan-name">{tier.name}</span><div className="ao-price">₹{period === 'month' ? tier.monthlyPrice : tier.dayPrice} <small>{period === 'month' ? '/ 30 days' : '/ 24 hours'}</small></div>{period === 'month' && <p style={{fontSize:'0.8rem',color:'var(--ao-primary, #1d4ed8)',marginTop:'-0.35rem'}}>Approx. ₹{dailyCost(tier.monthlyPrice)}/day</p>}<p>{tier.description}</p><ul><li><Check size={15} /> Everything in Free</li><li><Check size={15} /> Up to {tier.dailyMatches} {period === 'month' ? 'daily matches' : 'matches per pass'}</li><li><Check size={15} /> Up to {period === 'month' ? tier.monthlyApplications : tier.dayAttempts} {period === 'month' ? 'attempts per plan' : 'attempts per pass'}</li></ul><Link className={'ao-button ' + (tier.id === 'premium' ? 'ao-primary' : 'ao-outline')} to={(user ? ROUTES.SUBSCRIPTIONS : ROUTES.SIGNUP) + '?plan=' + tier.id + '&period=' + period}>View plan <ArrowRight size={15} /></Link></article>)}
             </div>
             <p className="ao-plan-note"><ShieldCheck size={16} /> No auto-renewal or placement guarantee. Paid service availability, eligibility and verified checkout apply.</p>
           </div>
