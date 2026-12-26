@@ -45,7 +45,7 @@ const manualPain = [
   'Copy-pasting profile details on every career page',
   'Losing track of which companies you already applied to',
   'Filtering through expired or duplicate job links',
-  'Guessing how closely your résumé matches a role',
+  'Guessing how closely your resume matches a role',
 ] as const;
 
 const autoGain = [
@@ -55,16 +55,16 @@ const autoGain = [
   'Evidence-based ATS match and verified status log',
 ] as const;
 
-const whyCards = [
-  { icon: Timer, title: 'Save hours daily', note: 'Eliminate repetitive form typing and tab switching.' },
+const whyPoints = [
+  { icon: Timer, title: 'Save hours daily', note: 'Cut repetitive form typing and endless tab switching.' },
   { icon: Target, title: 'Relevant roles only', note: 'Filtered by skills, employment type, and location.' },
-  { icon: Layers, title: 'Zero duplicates', note: 'Prevents repeat submissions to the same employer.' },
+  { icon: Layers, title: 'Zero duplicates', note: 'Blocks repeat applications to the same employer.' },
   { icon: ShieldCheck, title: 'Full user control', note: 'Explicit consent before any authorized submission.' },
 ] as const;
 
 const applyPipeline = [
   { icon: Search, step: '01', title: 'Find matching roles', note: 'Scans fresh official employer boards for your target roles and location.' },
-  { icon: FileCheck2, step: '02', title: 'Align résumé to JD', note: 'Checks your real résumé against the JD and prepares a tailored summary & cover letter.' },
+  { icon: FileCheck2, step: '02', title: 'Align resume to JD', note: 'Checks your real resume against the JD and prepares a tailored summary & cover letter.' },
   { icon: MousePointerClick, step: '03', title: 'Fill career details', note: 'Prepares basic profile fields on supported official forms for review or assist.' },
   { icon: Layers, step: '04', title: 'Block duplicates', note: 'Checks company history so you never apply twice to the same employer.' },
   { icon: ClipboardList, step: '05', title: 'Track real status', note: 'Separates prepared drafts, attempts, uncertain sends, and verified receipts.' },
@@ -72,29 +72,29 @@ const applyPipeline = [
 ] as const;
 
 const facilities = [
-  { icon: BriefcaseBusiness, title: 'Real employer jobs', tag: 'Verified feed', note: 'Fresh Greenhouse & Lever openings.' },
+  { icon: BriefcaseBusiness, title: 'Real employer jobs', tag: 'Verified', note: 'Fresh Greenhouse & Lever openings.' },
   { icon: FileCheck2, title: 'ATS alignment', tag: 'JD-based', note: 'Transparent keyword match & guidance.' },
-  { icon: ClipboardList, title: 'Manual apply', tag: 'Always open', note: 'Direct apply links & status tracker.' },
+  { icon: ClipboardList, title: 'Manual apply', tag: 'Free', note: 'Direct apply links & status tracker.' },
   { icon: BookmarkCheck, title: 'Saved watchlist', tag: 'Private', note: 'Notes, follow-ups, and live status.' },
   { icon: Bot, title: 'Automation agent', tag: 'Background', note: 'Matches, prepares, and logs every step.' },
   { icon: MousePointerClick, title: 'Form assistant', tag: 'Guided', note: 'Reviewed basic-field fill helper.' },
-  { icon: LockKeyhole, title: 'Résumé vault', tag: 'Private', note: 'Versioned PDF/DOCX, owner-scoped.' },
+  { icon: LockKeyhole, title: 'Resume vault', tag: 'Private', note: 'Versioned PDF/DOCX, owner-scoped.' },
   { icon: MessageSquare, title: 'Smart assistant', tag: 'Grounded', note: 'Honest guidance & live status help.' },
 ] as const;
 
-/* Clearly labelled illustrative workflow highlights (not fabricated verified customer reviews). */
+/* Sample illustrative workflow cards with Indian names — transparently labelled, not fake verified reviews. */
 const feedbackItems = [
-  { role: 'Final-year student · Bengaluru', tag: 'Workflow preview', quote: 'Having official job links, ATS checks, and my application log in one place replaces messy spreadsheets.' },
-  { role: 'Fresher applicant · Pune', tag: 'Workflow preview', quote: 'Blocking duplicate company applications keeps me from accidentally applying to the same employer twice.' },
-  { role: 'Internship seeker · Delhi NCR', tag: 'Workflow preview', quote: 'The summary and cover letter stick to my real résumé instead of inventing skills I do not have.' },
-  { role: 'Software developer · Hyderabad', tag: 'Workflow preview', quote: 'Separating prepared drafts from verified employer receipts keeps my job search honest.' },
-  { role: 'Data analyst · Mumbai', tag: 'Workflow preview', quote: 'Saved jobs with follow-up dates help me stay consistent without losing track of open roles.' },
-  { role: 'Backend candidate · Noida', tag: 'Workflow preview', quote: 'Custom questions and assessments wait for my review, so I stay completely in control.' },
+  { name: 'Aarav Mehta', role: 'Final-year CSE Student · Bengaluru', quote: 'Having official job links, ATS checks, and my application log in one place beats messy spreadsheets.' },
+  { name: 'Priya Sharma', role: 'Software Engineer · Pune', quote: 'Blocking duplicate company applications keeps me from accidentally applying to the same employer twice.' },
+  { name: 'Rohan Verma', role: 'Data Analyst · Hyderabad', quote: 'The summary and cover letter stick to my real resume instead of inventing skills I do not have.' },
+  { name: 'Ananya Iyer', role: 'Product Intern · Mumbai', quote: 'Separating prepared drafts from verified employer receipts keeps my job search honest.' },
+  { name: 'Kabir Nair', role: 'Backend Developer · Noida', quote: 'Saved jobs with follow-up dates help me stay consistent without losing track of open roles.' },
+  { name: 'Sneha Patel', role: 'UI/UX Fresher · Ahmedabad', quote: 'Custom questions and assessments wait for my review, so I stay completely in control.' },
 ] as const;
 
 const faqs = [
   { q: 'Is ApplyOne free to start?', a: 'Yes. Job browsing, ATS checks, saved jobs, and manual tracking stay free.' },
-  { q: 'Does ApplyOne fabricate résumé skills?', a: 'No. Every summary and cover letter is grounded strictly in your saved résumé and profile.' },
+  { q: 'Does ApplyOne fabricate resume skills?', a: 'No. Every summary and cover letter is grounded strictly in your saved resume and profile.' },
   { q: 'How long does a day pass last?', a: 'Exactly 24 real hours from verified payment — never cut off at midnight.' },
   { q: 'Do plans auto-renew?', a: 'No. Day passes and 30-day plans are one-time with zero auto-conversion.' },
 ] as const;
@@ -102,7 +102,7 @@ const faqs = [
 function HeroWorkspace() {
   const rows = [
     { icon: Search, label: 'Role discovery', detail: 'Fresh official boards', status: 'Synced' },
-    { icon: FileCheck2, label: 'JD alignment', detail: 'Résumé keyword check', status: 'Matched' },
+    { icon: FileCheck2, label: 'JD alignment', detail: 'Resume keyword check', status: 'Matched' },
     { icon: MousePointerClick, label: 'Career-page prep', detail: 'Basic profile fields', status: 'Ready' },
     { icon: ShieldCheck, label: 'Application log', detail: 'Receipt verification', status: 'Tracked' },
   ] as const;
@@ -124,10 +124,6 @@ function HeroWorkspace() {
       </div>
 
       <div className="ao-frame-body">
-        <div className="ao-frame-head">
-          <span>Workflow stage</span>
-          <span>Status</span>
-        </div>
         {rows.map(({ icon: Icon, label, detail, status }, i) => (
           <motion.div
             className="ao-frame-row"
@@ -148,7 +144,7 @@ function HeroWorkspace() {
 
       <div className="ao-frame-foot">
         <LockKeyhole size={14} />
-        <span>Private workspace · Duplicate company guard enabled</span>
+        <span>Private workspace · Duplicate guard enabled</span>
       </div>
     </motion.div>
   );
@@ -165,7 +161,7 @@ export default function LandingPage() {
     <>
       <SEO
         title="Job Application Automation in India for Students and Freshers"
-        description="Discover real Indian jobs and internships, align your résumé to job descriptions, organize manual applications and explore optional automation plans with ApplyOne."
+        description="Discover real Indian jobs and internships, align your resume to job descriptions, organize manual applications and explore optional automation plans with ApplyOne."
         canonical="https://www.applyone.co.in/"
       />
       <StructuredData />
@@ -187,7 +183,7 @@ export default function LandingPage() {
                   <span>Manage every role in one place.</span>
                 </h1>
                 <p className="ao-lead">
-                  Find verified openings, align your résumé to each job description, and automate repetitive career-page applications with full control.
+                  Find verified openings, align your resume to each job description, and automate repetitive career-page applications with full control.
                 </p>
                 <div className="ao-actions">
                   <Link to={start} className="ao-btn ao-btn-primary">
@@ -199,7 +195,7 @@ export default function LandingPage() {
                 </div>
                 <div className="ao-meta-row">
                   <span><ShieldCheck size={15} /> Consent-first</span>
-                  <span><LockKeyhole size={15} /> Private résumés</span>
+                  <span><LockKeyhole size={15} /> Private resumes</span>
                   <span><Zap size={15} /> Official employer feeds</span>
                 </div>
               </motion.div>
@@ -211,7 +207,7 @@ export default function LandingPage() {
 
             <motion.div
               className="ao-hero-strip"
-              initial={{ opacity: 0, y: 14 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: 0.25, ease }}
             >
@@ -223,39 +219,51 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* SECTION 2 — WHY AUTOMATION (ZERO PRICES) */}
+        {/* SECTION 2 — WHY AUTOMATION + ILLUSTRATION (OPEN, LESS BOXES, ZERO PRICES) */}
         <section id="why" className="ao-section ao-tint">
           <div className="ao-wrap">
-            <motion.header className="ao-head" {...reveal}>
-              <span className="ao-eyebrow">Why automation</span>
-              <h2>Built to replace repetitive application work.</h2>
-              <p>Keep your time for interview preparation instead of copying the same fields into dozens of forms.</p>
-            </motion.header>
+            <div className="ao-editorial-grid">
+              <motion.div {...reveal}>
+                <span className="ao-eyebrow">Why automation</span>
+                <h2 className="ao-h2-editorial">Tired of applying to dozens of forms every night?</h2>
+                <p className="ao-editorial-copy">
+                  Manual job hunting drains hours on copy-pasting, expired links, and tracking spreadsheets. ApplyOne replaces the repetitive work while keeping you in control.
+                </p>
 
-            <motion.div className="ao-compare" {...reveal}>
-              <div className="ao-compare-col">
-                <div className="ao-compare-head ao-head-muted">Manual job hunt</div>
-                <ul>
-                  {manualPain.map((item) => (
-                    <li key={item}><X size={16} /> <span>{item}</span></li>
-                  ))}
-                </ul>
-              </div>
-              <div className="ao-compare-col ao-compare-col-dark">
-                <div className="ao-compare-head ao-head-accent">With ApplyOne</div>
-                <ul>
-                  {autoGain.map((item) => (
-                    <li key={item}><Check size={16} /> <span>{item}</span></li>
-                  ))}
-                </ul>
-              </div>
-            </motion.div>
+                <div className="ao-split-list">
+                  <div>
+                    <h3 className="ao-list-head ao-head-muted">Without ApplyOne</h3>
+                    <ul>
+                      {manualPain.map((item) => (
+                        <li key={item}><X size={15} /> <span>{item}</span></li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="ao-list-head ao-head-accent">With ApplyOne</h3>
+                    <ul>
+                      {autoGain.map((item) => (
+                        <li key={item}><Check size={15} /> <span>{item}</span></li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </motion.div>
 
-            <div className="ao-grid-4 ao-hairline-grid">
-              {whyCards.map(({ icon: Icon, title, note }, i) => (
-                <motion.article
+              <motion.figure className="ao-illustration" {...reveal}>
+                <img
+                  src="/job-hunt-stress.svg"
+                  alt="Stressed job seeker overwhelmed by repeating browser job application forms and scattered resumes"
+                  loading="lazy"
+                />
+              </motion.figure>
+            </div>
+
+            <div className="ao-open-row">
+              {whyPoints.map(({ icon: Icon, title, note }, i) => (
+                <motion.div
                   key={title}
-                  className="ao-cell"
+                  className="ao-open-item"
                   initial={{ opacity: 0, y: 12 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.2 }}
@@ -264,13 +272,13 @@ export default function LandingPage() {
                   <span className="ao-cell-ico"><Icon size={19} strokeWidth={1.85} /></span>
                   <h3>{title}</h3>
                   <p>{note}</p>
-                </motion.article>
+                </motion.div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* SECTION 3 — HOW WE APPLY FOR YOU (ZERO PRICES) */}
+        {/* SECTION 3 — HOW WE APPLY FOR YOU (ZERO PRICES, OPEN EDITORIAL STEPS) */}
         <section id="how-we-apply" className="ao-section">
           <div className="ao-wrap">
             <motion.header className="ao-head ao-head-row" {...reveal}>
@@ -283,29 +291,29 @@ export default function LandingPage() {
               </Link>
             </motion.header>
 
-            <div className="ao-grid-3">
+            <div className="ao-step-list">
               {applyPipeline.map(({ icon: Icon, step, title, note }, i) => (
                 <motion.article
                   key={step}
-                  className="ao-card"
-                  initial={{ opacity: 0, y: 16 }}
+                  className="ao-step-row"
+                  initial={{ opacity: 0, y: 14 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.38, delay: (i % 3) * 0.06, ease }}
+                  transition={{ duration: 0.36, delay: (i % 3) * 0.05, ease }}
                 >
-                  <div className="ao-card-top">
-                    <span className="ao-card-ico"><Icon size={19} strokeWidth={1.85} /></span>
-                    <span className="ao-step-num">{step}</span>
+                  <span className="ao-step-mono">{step}</span>
+                  <span className="ao-card-ico"><Icon size={19} strokeWidth={1.85} /></span>
+                  <div>
+                    <h3>{title}</h3>
+                    <p>{note}</p>
                   </div>
-                  <h3>{title}</h3>
-                  <p>{note}</p>
                 </motion.article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* SECTION 4 — PLATFORM FEATURES */}
+        {/* SECTION 4 — PLATFORM FEATURES (CLEAN DIVIDED LIST, LESS BOXES) */}
         <section id="features" className="ao-section ao-tint">
           <div className="ao-wrap">
             <motion.header className="ao-head" {...reveal}>
@@ -313,58 +321,55 @@ export default function LandingPage() {
               <h2>Everything needed for a structured job search.</h2>
             </motion.header>
 
-            <div className="ao-grid-4">
+            <div className="ao-feature-grid">
               {facilities.map(({ icon: Icon, title, tag, note }, i) => (
-                <motion.article
+                <motion.div
                   key={title}
-                  className="ao-card ao-card-compact"
-                  initial={{ opacity: 0, y: 14 }}
+                  className="ao-feature-item"
+                  initial={{ opacity: 0, y: 12 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.15 }}
-                  transition={{ duration: 0.35, delay: (i % 4) * 0.05, ease }}
+                  transition={{ duration: 0.34, delay: (i % 4) * 0.04, ease }}
                 >
-                  <div className="ao-card-top">
-                    <span className="ao-card-ico"><Icon size={19} strokeWidth={1.85} /></span>
+                  <div className="ao-feature-head">
+                    <span className="ao-card-ico"><Icon size={18} strokeWidth={1.85} /></span>
                     <span className="ao-tag">{tag}</span>
                   </div>
                   <h3>{title}</h3>
                   <p>{note}</p>
-                </motion.article>
+                </motion.div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* SECTION 5 — SLOW RIGHT-TO-LEFT MARQUEE */}
+        {/* SECTION 5 — SLOW RIGHT-TO-LEFT MARQUEE WITH INDIAN NAMES & OCCUPATIONS */}
         <section id="feedback" className="ao-section ao-marquee-section">
           <div className="ao-wrap">
             <motion.header className="ao-head" {...reveal}>
               <span className="ao-eyebrow">Early-access highlights</span>
-              <h2>Designed around real candidate workflows.</h2>
-              <p>Illustrative workflow notes — hover any card to pause.</p>
+              <h2>Built for students, freshers, and engineers across India.</h2>
+              <p>Sample workflow previews — hover any card to pause. Replace with verified candidate reviews as they come in.</p>
             </motion.header>
           </div>
 
-          <div className="ao-marquee" aria-label="Illustrative workflow feedback carousel">
+          <div className="ao-marquee" aria-label="Sample workflow feedback carousel">
             <div className="ao-marquee-track">
               {[...feedbackItems, ...feedbackItems].map((item, idx) => (
                 <article key={idx} className="ao-quote" aria-hidden={idx >= feedbackItems.length}>
-                  <span className="ao-tag">{item.tag}</span>
+                  <span className="ao-tag">Sample preview</span>
                   <p>“{item.quote}”</p>
                   <div className="ao-quote-by">
-                    <span className="ao-avatar">{item.role[0]}</span>
-                    <span>{item.role}</span>
+                    <span className="ao-avatar">{item.name.split(' ').map((n) => n[0]).join('')}</span>
+                    <div>
+                      <strong>{item.name}</strong>
+                      <small>{item.role}</small>
+                    </div>
                   </div>
                 </article>
               ))}
             </div>
           </div>
-
-          <motion.div className="ao-wrap ao-pillars" {...reveal}>
-            <div><ShieldCheck size={17} /> <strong>Honest tracking</strong><span>Verified vs self-reported</span></div>
-            <div><Layers size={17} /> <strong>Duplicate guard</strong><span>Same-company protection</span></div>
-            <div><LockKeyhole size={17} /> <strong>Private by default</strong><span>Owner-scoped résumés</span></div>
-          </motion.div>
         </section>
 
         {/* SECTION 6 — PRICING & DAY PASS */}
@@ -394,7 +399,7 @@ export default function LandingPage() {
                 <span className="ao-subprice">No card required</span>
                 <ul>
                   <li><Check size={15} /> Official job directory</li>
-                  <li><Check size={15} /> ATS check & résumé vault</li>
+                  <li><Check size={15} /> ATS check & resume vault</li>
                   <li><Check size={15} /> Manual apply & saved jobs</li>
                 </ul>
                 <Link className="ao-btn ao-btn-ghost ao-btn-full" to={start}>
@@ -468,7 +473,7 @@ export default function LandingPage() {
                   </Link>
                   <Link to={ROUTES.BLOG} className="ao-link-row">
                     <span className="ao-card-ico"><FileText size={18} /></span>
-                    <div><strong>Career guides</strong><small>Résumés, interviews, internships</small></div>
+                    <div><strong>Career guides</strong><small>Resumes, interviews, internships</small></div>
                     <ArrowUpRight size={17} />
                   </Link>
                   <Link to={ROUTES.JOBS} className="ao-link-row">

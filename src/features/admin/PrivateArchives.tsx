@@ -53,7 +53,7 @@ export default function PrivateArchives() {
         </div>
         <p className="text-sm text-slate-400">
           Only the designated archive owner can inspect consented profiles and
-          download archived résumés. Access is audited; files remain owner-only.
+          download archived resumes. Access is audited; files remain owner-only.
         </p>
         {error && (
           <p role="alert" className="text-sm text-slate-300">
@@ -128,7 +128,7 @@ export default function PrivateArchives() {
                       .catch((e) => setError(e.message))
                   }
                 >
-                  Download private résumé
+                  Download private resume
                 </Button>
                 {detail.resumePrivateLink && (
                   <a

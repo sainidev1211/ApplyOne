@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540" fill="none" role="img" aria-label="Illustration of a stressed job seeker managing too many application forms and resumes manually">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f5f8fd"/>
+      <stop offset="100%" stop-color="#e8f0fc"/>
+    </linearGradient>
+    <linearGradient id="shirt" x1="330" y1="270" x2="470" y2="410" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#245ce2"/>
+      <stop offset="100%" stop-color="#1948ba"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#0f1f3d" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <!-- Soft background -->
+  <rect width="800" height="540" rx="16" fill="url(#bg)"/>
+  <circle cx="660" cy="110" r="95" fill="#dbeafe" opacity="0.55"/>
+  <circle cx="130" cy="410" r="78" fill="#ccfbf1" opacity="0.5"/>
+  <circle cx="410" cy="245" r="165" fill="#ffffff" opacity="0.72"/>
+
+  <!-- Scattered floating browser windows & job forms -->
+  <g filter="url(#cardShadow)" transform="rotate(-7 155 155)">
+    <rect x="65" y="75" width="185" height="128" rx="10" fill="#ffffff" stroke="#c3cfe0" stroke-width="1.5"/>
+    <rect x="65" y="75" width="185" height="24" rx="10" fill="#0f1f3d"/>
+    <rect x="65" y="88" width="185" height="11" fill="#0f1f3d"/>
+    <circle cx="82" cy="87" r="3.5" fill="#ef4444"/>
+    <circle cx="94" cy="87" r="3.5" fill="#f59e0b"/>
+    <circle cx="106" cy="87" r="3.5" fill="#10b981"/>
+    <rect x="82" y="114" width="76" height="8" rx="4" fill="#cbd5e1"/>
+    <rect x="82" y="130" width="148" height="16" rx="4" fill="#f1f5f9" stroke="#dfe6f0"/>
+    <rect x="82" y="154" width="148" height="16" rx="4" fill="#f1f5f9" stroke="#dfe6f0"/>
+    <rect x="168" y="178" width="62" height="16" rx="4" fill="#245ce2"/>
+  </g>
+
+  <g filter="url(#cardShadow)" transform="rotate(8 640 165)">
+    <rect x="545" y="92" width="192" height="132" rx="10" fill="#ffffff" stroke="#c3cfe0" stroke-width="1.5"/>
+    <rect x="545" y="92" width="192" height="24" rx="10" fill="#1e3a5f"/>
+    <rect x="545" y="105" width="192" height="11" fill="#1e3a5f"/>
+    <circle cx="562" cy="104" r="3.5" fill="#94a3b8"/>
+    <circle cx="574" cy="104" r="3.5" fill="#94a3b8"/>
+    <circle cx="586" cy="104" r="3.5" fill="#94a3b8"/>
+    <rect x="562" y="130" width="90" height="8" rx="4" fill="#0d9488" opacity="0.65"/>
+    <rect x="562" y="146" width="158" height="14" rx="4" fill="#f1f5f9" stroke="#dfe6f0"/>
+    <rect x="562" y="168" width="158" height="14" rx="4" fill="#f1f5f9" stroke="#dfe6f0"/>
+    <rect x="562" y="190" width="110" height="14" rx="4" fill="#fee2e2" stroke="#fca5a5"/>
+  </g>
+
+  <!-- Floating paper resume sheets -->
+  <g filter="url(#cardShadow)" transform="rotate(-14 140 315)">
+    <rect x="92" y="255" width="92" height="116" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <rect x="106" y="272" width="24" height="24" rx="12" fill="#dbeafe"/>
+    <rect x="137" y="276" width="34" height="6" rx="3" fill="#0f1f3d"/>
+    <rect x="137" y="287" width="24" height="5" rx="2.5" fill="#94a3b8"/>
+    <rect x="106" y="309" width="64" height="5" rx="2.5" fill="#cbd5e1"/>
+    <rect x="106" y="321" width="58" height="5" rx="2.5" fill="#cbd5e1"/>
+    <rect x="106" y="333" width="64" height="5" rx="2.5" fill="#e2e8f0"/>
+    <rect x="106" y="345" width="46" height="5" rx="2.5" fill="#e2e8f0"/>
+  </g>
+
+  <g filter="url(#cardShadow)" transform="rotate(12 665 320)">
+    <rect x="615" y="262" width="94" height="118" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.4"/>
+    <rect x="629" y="279" width="40" height="6" rx="3" fill="#245ce2"/>
+    <rect x="629" y="294" width="66" height="5" rx="2.5" fill="#cbd5e1"/>
+    <rect x="629" y="306" width="52" height="5" rx="2.5" fill="#cbd5e1"/>
+    <rect x="629" y="322" width="66" height="18" rx="4" fill="#f0fdfa" stroke="#99f6e4"/>
+    <rect x="629" y="348" width="58" height="5" rx="2.5" fill="#e2e8f0"/>
+    <rect x="629" y="360" width="44" height="5" rx="2.5" fill="#e2e8f0"/>
+  </g>
+
+  <!-- Notification alert badges -->
+  <g filter="url(#cardShadow)">
+    <rect x="275" y="68" width="52" height="32" rx="16" fill="#ef4444"/>
+    <text x="301" y="89" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" font-weight="700" fill="#ffffff">27</text>
+  </g>
+  <g filter="url(#cardShadow)">
+    <rect x="492" y="62" width="38" height="38" rx="19" fill="#0f1f3d"/>
+    <path d="M511 73v9M511 87h.01" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- Stress squiggle lines around head -->
+  <path d="M332 162c-8-10-4-22 6-26" stroke="#245ce2" stroke-width="2.5" stroke-linecap="round" opacity="0.75"/>
+  <path d="M348 142c-3-11 4-20 13-21" stroke="#0d9488" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+  <path d="M462 142c5-11 16-14 24-9" stroke="#245ce2" stroke-width="2.5" stroke-linecap="round" opacity="0.75"/>
+  <path d="M475 166c10-4 19 2 20 12" stroke="#0d9488" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Character (young Indian student/professional, hand on forehead stressed) -->
+  <!-- Chair back -->
+  <rect x="330" y="232" width="140" height="175" rx="22" fill="#dce6f5" stroke="#c3cfe0" stroke-width="1.5"/>
+
+  <!-- Torso / Shirt -->
+  <path d="M312 412c6-78 36-112 88-112s82 34 88 112H312z" fill="url(#shirt)"/>
+  <!-- Collar -->
+  <path d="M377 302l23 26 23-26" fill="#ffffff"/>
+  <path d="M377 302l23 26 23-26" stroke="#1e3a8a" stroke-width="1.5"/>
+
+  <!-- Neck -->
+  <rect x="383" y="274" width="34" height="36" rx="12" fill="#c98e6b"/>
+  <!-- Head -->
+  <ellipse cx="400" cy="236" rx="44" ry="48" fill="#d49a77"/>
+  <!-- Ears -->
+  <ellipse cx="356" cy="240" rx="8" ry="12" fill="#c98e6b"/>
+  <ellipse cx="444" cy="240" rx="8" ry="12" fill="#c98e6b"/>
+  <!-- Dark wavy hair -->
+  <path d="M356 230c0-36 22-56 48-56 24 0 42 16 44 46-7-10-18-16-32-16-14 0-28 8-40 16-8 5-14 14-20 10z" fill="#0f1f3d"/>
+  <path d="M362 204c10-20 26-26 42-24" stroke="#1e3a5f" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Tired eyebrows & eyes -->
+  <path d="M374 226l14 4" stroke="#0f1f3d" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M426 226l-14 4" stroke="#0f1f3d" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M376 238c3 3 9 3 12 0" stroke="#0f1f3d" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M412 238c3 3 9 3 12 0" stroke="#0f1f3d" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Worried mouth -->
+  <path d="M388 260c7-5 17-5 24 0" stroke="#7c3f2c" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- Left arm raised, hand on forehead (stressed gesture) -->
+  <path d="M324 398c-18-48-10-108 30-156" stroke="#245ce2" stroke-width="34" stroke-linecap="round"/>
+  <path d="M354 242l18-12" stroke="#d49a77" stroke-width="18" stroke-linecap="round"/>
+  <ellipse cx="372" cy="222" rx="14" ry="10" transform="rotate(-18 372 222)" fill="#d49a77"/>
+
+  <!-- Right arm resting on desk -->
+  <path d="M472 396c16-30 12-62-12-80" stroke="#1948ba" stroke-width="32" stroke-linecap="round"/>
+  <ellipse cx="458" cy="396" rx="15" ry="10" fill="#d49a77"/>
+
+  <!-- Desk surface -->
+  <rect x="120" y="408" width="560" height="18" rx="9" fill="#0f1f3d"/>
+  <rect x="165" y="426" width="16" height="80" rx="4" fill="#1e293b"/>
+  <rect x="619" y="426" width="16" height="80" rx="4" fill="#1e293b"/>
+
+  <!-- Coffee mug -->
+  <rect x="525" y="370" width="38" height="38" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <path d="M563 380h8a8 8 0 0 1 0 16h-8" stroke="#cbd5e1" stroke-width="3" fill="none"/>
+  <path d="M538 358c0-6 5-6 5-12M549 358c0-6 5-6 5-12" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Stack of papers on left side of desk -->
+  <rect x="200" y="384" width="76" height="8" rx="2" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="196" y="392" width="84" height="8" rx="2" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <rect x="192" y="400" width="90" height="8" rx="2" fill="#ffffff" stroke="#cbd5e1"/>
+
+  <!-- Laptop -->
+  <rect x="305" y="328" width="190" height="80" rx="8" fill="#1e293b"/>
+  <rect x="313" y="335" width="174" height="65" rx="4" fill="#0f1f3d"/>
+  <circle cx="400" cy="367" r="14" fill="#245ce2" opacity="0.9"/>
+  <path d="M394 367l4 4 8-9" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="285" y="402" width="230" height="7" rx="3.5" fill="#475569"/>
+</svg>

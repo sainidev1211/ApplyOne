@@ -87,7 +87,7 @@ export function Pricing() {
           <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">
             No placement guarantee. Employer applications depend on authorized
             channels, verified details, eligibility and your approval. No public
-            résumé sharing is required for the private archive.
+            resume sharing is required for the private archive.
           </p>
         </div>
       </Container>

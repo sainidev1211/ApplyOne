@@ -36,7 +36,7 @@ export const dailyCost = (monthlyPrice: number) =>
   (monthlyPrice / 30).toFixed(2);
 export const commonFeatures = [
   "Private candidate workspace",
-  "Saved résumé and ATS guidance",
+  "Saved resume and ATS guidance",
   "Official employer listings and manual apply",
   "Saved jobs and personal follow-up tracking",
   "Verified receipt and application history",

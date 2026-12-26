@@ -260,7 +260,7 @@ export const adminClient = {
     const token=getStoredSession()?.token;if(!token)throw new Error('Sign in as an administrator.');
     const params=new URLSearchParams({resumeId,inline:String(inline)});
     const r=await fetch(apiUrl(`/admin/users/${encodeURIComponent(userId)}/resume/download?${params}`),{headers:{Authorization:`Bearer ${token}`}});
-    if(!r.ok)throw new Error('The exact résumé is unavailable or access denied.');
+    if(!r.ok)throw new Error('The exact resume is unavailable or access denied.');
     return await r.blob();
   },
   async downloadResume(userId:string,filename='candidate-resume.pdf',resumeId?:string) {

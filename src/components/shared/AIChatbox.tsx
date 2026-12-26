@@ -47,7 +47,7 @@ export function AIChatbox() {
   const signedIn=!!user&&role?.toUpperCase()!=='ADMIN',userKey=signedIn?user!.id:'guest';
   const route=useLocation();
   const [isOpen,setIsOpen]=useState(false);
-  const welcome=():Message=>({id:'welcome',sender:'ai',text:'Hi! I’m your ApplyOne assistant. Ask what your plan includes, compare prices, browse jobs, or get résumé and application guidance.',timestamp:new Date()});
+  const welcome=():Message=>({id:'welcome',sender:'ai',text:'Hi! I’m your ApplyOne assistant. Ask what your plan includes, compare prices, browse jobs, or get resume and application guidance.',timestamp:new Date()});
   const [messages,setMessages]=useState<Message[]>(()=>[welcome()]);
   const [inputValue,setInputValue]=useState('');
   const [isTyping,setIsTyping]=useState(false);

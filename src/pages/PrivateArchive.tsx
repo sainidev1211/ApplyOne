@@ -33,7 +33,7 @@ export default function PrivateArchive() {
         <h2 className="text-lg font-bold">Private applicant archive</h2>
         <p className="text-sm text-text-secondary-light dark:text-text-secondary-dark">
           With your permission, ApplyOne keeps a current copy of your
-          application-relevant details, matching preferences and default résumé
+          application-relevant details, matching preferences and default resume
           in the designated administrator’s private Google Drive, not a public
           link. This archive is used to prepare applications only.
         </p>
@@ -50,7 +50,7 @@ export default function PrivateArchive() {
         </li>
         <li>
           Passwords, verification codes, payment details and identity documents
-          are not collected for this archive. Your chosen résumé is copied as
+          are not collected for this archive. Your chosen resume is copied as
           uploaded; remove sensitive content before consenting.
         </li>
         <li>
@@ -103,7 +103,7 @@ export default function PrivateArchive() {
                 ))}
               </dl>
               <p className="text-sm mt-3">
-                Default résumé:{" "}
+                Default resume:{" "}
                 {state.profile.resume?.fileName || "Not uploaded"}
               </p>
             </details>
@@ -153,7 +153,7 @@ export default function PrivateArchive() {
             />
             <span>
               I have read this notice and authorize the private Drive copy of my
-              applicant profile and résumé.
+              applicant profile and resume.
             </span>
           </label>
           <Button

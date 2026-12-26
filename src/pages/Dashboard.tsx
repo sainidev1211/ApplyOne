@@ -68,9 +68,37 @@ export default function Dashboard() {
   const [localResumeError, setLocalResumeError] = useState<string | null>(null);
   const [profileData, setProfileData] = useState<any>(null);
   const latestRequest = useRef(0);
-  // The persisted dashboard payload is the canonical application collection.
-  // Retain the legacy list only for older API deployments that have not sent it yet.
-  const allApps = adminApps;
+  // Combine ALL real application records from automation/manual agentActivity AND admin-recorded applications,
+  // clearly keeping their source labels distinct so nothing is hidden or misrepresented.
+  const agentAndManualApps = (dashboard?.agentActivity?.rows ?? []).map((row) => ({
+    id: row.key,
+    jobTitle: row.title || 'Untitled role',
+    company: row.company || 'Unknown company',
+    status: row.manualStatus || row.state,
+    appliedDate: row.submittedAt || row.appliedAt || row.attemptedAt || row.reportedAt || row.updatedAt || row.createdAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    location: row.location,
+    jobUrl: row.applicationUrl || undefined,
+    source: row.method === 'MANUAL'
+      ? 'Manual (self-reported)'
+      : row.state === 'VERIFIED_SUBMITTED'
+        ? 'Verified agent'
+        : 'Automation',
+    notes: row.notes || row.reason || undefined,
+    receipt: row.receipt || row.reportedReceipt || undefined,
+    recordKind: row.method === 'MANUAL' ? 'MANUAL' : row.state === 'VERIFIED_SUBMITTED' ? 'VERIFIED' : 'AGENT',
+  }));
+  const adminRecordsWithKind = adminApps.map((a) => ({
+    ...a,
+    source: a.source || 'Admin-recorded',
+    recordKind: 'ADMIN',
+  }));
+  const allApps = [...agentAndManualApps, ...adminRecordsWithKind].sort(
+    (a: any, b: any) =>
+      new Date(b.updatedAt || b.appliedDate || b.createdAt || 0).getTime() -
+      new Date(a.updatedAt || a.appliedDate || a.createdAt || 0).getTime(),
+  );
 
   const loadData = useCallback(async (isManualRefresh = false) => {
     const requestId = ++latestRequest.current;
@@ -313,7 +341,7 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
               ['01', 'Find matching roles', 'Scans fresh official employer boards matched to your profile.'],
-              ['02', 'Align résumé to JD', 'Checks your real résumé against the JD and prepares tailored drafts.'],
+              ['02', 'Align resume to JD', 'Checks your real resume against the JD and prepares tailored drafts.'],
               ['03', 'Fill career-page details', 'Pre-prepares basic profile fields on supported official forms.'],
               ['04', 'Block duplicate applies', 'Prevents repeat submissions to the same company across runs.'],
               ['05', 'Track honest outcomes', 'Separates drafts, attempts, uncertain sends, and verified receipts.'],
@@ -498,6 +526,16 @@ export default function Dashboard() {
                       'OFFER': { label: 'Offer', color: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', dot: 'bg-emerald-500' },
                       'REJECTED': { label: 'Rejected', color: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300', dot: 'bg-red-400' },
                       'PENDING': { label: 'Pending', color: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300', dot: 'bg-slate-400' },
+                      // Real agent & manual workflow statuses
+                      'VERIFIED_SUBMITTED': { label: 'Verified Submitted', color: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', dot: 'bg-emerald-500' },
+                      'USER_REPORTED': { label: 'Self-reported', color: 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300', dot: 'bg-blue-500' },
+                      'READY_FOR_REVIEW': { label: 'Ready for review', color: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300', dot: 'bg-indigo-500' },
+                      'HANDOFF_REQUIRED': { label: 'Review required', color: 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', dot: 'bg-amber-500' },
+                      'NEEDS_ATTENTION': { label: 'Needs attention', color: 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', dot: 'bg-amber-500' },
+                      'UNCERTAIN': { label: 'Uncertain', color: 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300', dot: 'bg-orange-500' },
+                      'FAILED': { label: 'Failed', color: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300', dot: 'bg-red-500' },
+                      'CANCELLED': { label: 'Cancelled', color: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400', dot: 'bg-slate-400' },
+                      'QUEUED': { label: 'Queued', color: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300', dot: 'bg-slate-400' },
                     };
                     const sc = statusConfig[status] || { label: status, color: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300', dot: 'bg-slate-400' };
 
@@ -513,11 +551,26 @@ export default function Dashboard() {
                             {company.charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0 space-y-0.5">
-                            <h4 className="font-semibold text-sm text-text-primary-light dark:text-text-primary-dark truncate">
-                              {jobTitle}
-                            </h4>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="font-semibold text-sm text-text-primary-light dark:text-text-primary-dark truncate">
+                                {jobTitle}
+                              </h4>
+                              {app.source && (
+                                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                                  app.recordKind === 'VERIFIED'
+                                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
+                                    : app.recordKind === 'AGENT'
+                                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300'
+                                      : app.recordKind === 'MANUAL'
+                                        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+                                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                }`}>
+                                  {app.source}
+                                </span>
+                              )}
+                            </div>
                             <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark font-medium truncate">
-                              {company}{location ? ` • ${location}` : ''} • Applied {appliedDate}
+                              {company}{location ? ` • ${location}` : ''} • {appliedDate}
                             </p>
                             {campaign && (
                               <span className="inline-block text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-0.5 rounded-full">
@@ -678,7 +731,7 @@ export default function Dashboard() {
                   My Resume
                 </h3>
                 <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mt-1 leading-relaxed">
-                  Compare your résumé with an actual employer description to evaluate alignment.
+                  Compare your resume with an actual employer description to evaluate alignment.
                 </p>
 
                 {/* Current Resume details */}

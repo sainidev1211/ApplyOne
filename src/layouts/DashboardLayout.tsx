@@ -120,7 +120,7 @@ export function DashboardLayout() {
     { label: 'Manual Apply', href: ROUTES.MANUAL_APPLY },
     { label: serviceAccess?.paid?'Automation':'Automation (paid)', href: serviceAccess?.paid?ROUTES.AUTOMATION:ROUTES.SUBSCRIPTIONS },
     ...(!serviceAccess?.paid?[{label:'Agent history',href:ROUTES.AUTOMATION}]:[]),
-    { label: 'Résumé evaluator', href: ROUTES.ATS_CHECKER },
+    { label: 'Resume evaluator', href: ROUTES.ATS_CHECKER },
     { label: 'Plans & billing', href: ROUTES.SUBSCRIPTIONS },
     { label: 'Help & support', href: ROUTES.SUPPORT },
     { label: 'Settings', href: ROUTES.SETTINGS },
@@ -136,7 +136,7 @@ export function DashboardLayout() {
           </Link>
         </div>
 
-        <div className="mx-3 my-2 rounded-lg border p-3 text-xs"><p className="font-bold">{serviceAccess?.plan||'Checking plan…'}{serviceAccess?.paid&&serviceAccess.billingPeriod==='DAY'?' · day pass':''}</p><p className="mt-1 text-text-secondary-light dark:text-text-secondary-dark">{serviceAccess?.limits?`${serviceAccess.limits.matches} matches / ${serviceAccess.limits.matchPeriod} · ${serviceAccess.limits.attempts} attempts / ${serviceAccess.limits.attemptPeriod}`:'Manual apply and résumé guidance remain free.'}</p><Link to={ROUTES.SUBSCRIPTIONS} className="text-primary font-semibold underline mt-1 block">{serviceAccess?.paid?'Manage plan':'Explore paid automation'}</Link></div>
+        <div className="mx-3 my-2 rounded-lg border p-3 text-xs"><p className="font-bold">{serviceAccess?.plan||'Checking plan…'}{serviceAccess?.paid&&serviceAccess.billingPeriod==='DAY'?' · day pass':''}</p><p className="mt-1 text-text-secondary-light dark:text-text-secondary-dark">{serviceAccess?.limits?`${serviceAccess.limits.matches} matches / ${serviceAccess.limits.matchPeriod} · ${serviceAccess.limits.attempts} attempts / ${serviceAccess.limits.attemptPeriod}`:'Manual apply and resume guidance remain free.'}</p><Link to={ROUTES.SUBSCRIPTIONS} className="text-primary font-semibold underline mt-1 block">{serviceAccess?.paid?'Manage plan':'Explore paid automation'}</Link></div>
         <nav className="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto text-left">
           {sidebarLinks.map((link) => (
             <Link
