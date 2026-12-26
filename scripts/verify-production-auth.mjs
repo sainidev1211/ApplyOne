@@ -2,8 +2,9 @@
 import { parseGoogleConfig } from '../src/config/googleAuth.ts';
 
 const apiOrigin = process.argv[2];
-if (!apiOrigin) throw new Error('Usage: node scripts/verify-production-auth.mjs <verified HTTPS Vercel backend origin> [frontend origin]');
+if (!apiOrigin) throw new Error('Usage: node scripts/verify-production-auth.mjs <verified HTTPS backend origin> [frontend origin]');
 const frontOrigin = process.argv[3] || 'https://www.applyone.co.in';
+const APPROVED_RENDER_HOST = 'applyone-backend.onrender.com';
 function validateOrigin(value) {
   if (typeof value !== 'string' || !/^https:\/\//i.test(value) || value.includes('\\')) {
     throw new Error('Supply an HTTPS origin without credentials or path.');
@@ -15,9 +16,9 @@ function validateOrigin(value) {
   return url.origin;
 }
 const api = validateOrigin(apiOrigin);
-const apiHost=new URL(api).hostname;
-if (['localhost','127.0.0.1','[::1]','onrender.com'].includes(apiHost) || apiHost.endsWith('.onrender.com')) {
-  throw new Error('Supply the verified Vercel backend origin, not localhost or a legacy Render endpoint.');
+const apiHost = new URL(api).hostname.toLowerCase();
+if (['localhost','127.0.0.1','[::1]','onrender.com'].includes(apiHost) || (apiHost.endsWith('.onrender.com') && apiHost !== APPROVED_RENDER_HOST)) {
+  throw new Error('Supply the verified ApplyOne backend origin, not localhost or an unapproved Render endpoint.');
 }
 const front = validateOrigin(frontOrigin);
 let failures = 0;

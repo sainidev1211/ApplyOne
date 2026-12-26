@@ -8,12 +8,16 @@ const apex = 'https://applyone.co.in';
 const local = 'http://localhost:3000';
 const remote = 'https://verified-api.example.com';
 
-test('production auth requires explicit verified HTTPS API; never falls back to legacy Render or localhost', () => {
+test('production auth requires explicit verified HTTPS API; allows only approved ApplyOne Render host', () => {
   assert.equal(resolveApiBase(undefined, web), null);
   assert.equal(resolveApiBase(undefined, apex), null);
   assert.equal(resolveApiBase('', web), null);
-  assert.equal(resolveApiBase('https://applyone-backend.onrender.com', web), null);
-  assert.equal(resolveApiBase('https://applyone-backend.onrender.com/api/v1', web), null);
+  assert.equal(resolveApiBase('https://applyone-backend.onrender.com', web), 'https://applyone-backend.onrender.com/api/v1');
+  assert.equal(resolveApiBase('https://applyone-backend.onrender.com/api/v1', web), 'https://applyone-backend.onrender.com/api/v1');
+  assert.equal(resolveApiBase('https://applyone-backend.onrender.com/api', web), 'https://applyone-backend.onrender.com/api/v1');
+  assert.equal(resolveApiBase('http://applyone-backend.onrender.com', web), null);
+  assert.equal(resolveApiBase('https://other-app.onrender.com', web), null);
+  assert.equal(resolveApiBase('https://onrender.com', web), null);
   assert.equal(resolveApiBase('http://localhost:3002', web), null);
   assert.equal(resolveApiBase('https://127.0.0.1:3002', web), null);
   assert.equal(resolveApiBase('http://unsafe.example', web), null);

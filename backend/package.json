@@ -5,7 +5,11 @@
     "author": "",
     "private": true,
     "license": "UNLICENSED",
+    "engines": {
+        "node": "24.x"
+    },
     "scripts": {
+        "prebuild": "npm run prisma:generate",
         "build": "nest build",
         "prisma:generate": "prisma generate",
         "dev": "nest start --watch",
