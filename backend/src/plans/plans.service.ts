@@ -4,7 +4,7 @@ import { Model } from 'mongoose';
 import { CreatePlanDto, UpdatePlanDto } from './dto/plan.dto.js';
 import { Plan, PlanDocument } from './schemas/plan.schema.js';
 import { PrismaService } from '../database/prisma.service.js';
-import { enabled } from '../payments/test-checkout.js';
+import { gatewayMode } from '../payments/live-checkout.js';
 
 const DEFAULT_PUBLIC_PLANS = ['professional','premium','elite'].map((id,index)=>({
   id,slug:id,name:id.charAt(0).toUpperCase()+id.slice(1),description:'Proposed monthly package; checkout and paid entitlements are not enabled.',monthlyPrice:[299,399,499][index],currency:'INR',jobCredits:0,aiCredits:0,resumeCredits:0,atsCredits:0,features:['Private workspace','Role and skill matching','Reviewable application queue','Verified receipt history',`Planned daily preparation allowance: ${[3,5,10][index]}`],status:'INACTIVE',displayOrder:index+1,
@@ -31,7 +31,7 @@ export class PlansService implements OnModuleInit {
   }
 
   private async ensureSeeded() {
-    if (this.isSeeded || !enabled()) return;
+    if (this.isSeeded || !gatewayMode()) return;
     try {
       // Upsert default plans
       for (const plan of DEFAULT_PUBLIC_PLANS) {
@@ -85,7 +85,7 @@ export class PlansService implements OnModuleInit {
   }
 
   async getPublicPlans(): Promise<any[]> {
-    if (!enabled()) return DEFAULT_PUBLIC_PLANS.map(p=>({...p,preview:true,dailyPriceApprox:Number((p.monthlyPrice/30).toFixed(2))}));
+    if (!gatewayMode()) return DEFAULT_PUBLIC_PLANS.map(p=>({...p,preview:true,dailyPriceApprox:Number((p.monthlyPrice/30).toFixed(2))}));
     const now = Date.now();
     if (this.cachedPublicPlans && (now - this.cacheTimestamp < this.CACHE_TTL_MS)) {
       return this.cachedPublicPlans;
@@ -103,7 +103,7 @@ export class PlansService implements OnModuleInit {
     }
 
     // Immediate zero-latency fallback
-    return DEFAULT_PUBLIC_PLANS;
+    return DEFAULT_PUBLIC_PLANS.map(p=>({...p,preview:true,dailyPriceApprox:Number((p.monthlyPrice/30).toFixed(2))}));
   }
 
   async getAllPlans() {
