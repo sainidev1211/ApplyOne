@@ -302,6 +302,31 @@ export default function Dashboard() {
         </div>
 
         <WorkflowOverview summary={dashboard?.agentActivity} />
+        <Card className="p-5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-card-dark space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-primary">How ApplyOne works for you</p>
+              <h2 className="text-lg font-bold text-text-primary-light dark:text-text-primary-dark mt-0.5">Why automate repetitive job hunting?</h2>
+            </div>
+            <Button size="sm" variant="outline" onClick={() => navigate(ROUTES.AUTOMATION)}>Open agent</Button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {[
+              ['01', 'Find matching roles', 'Scans fresh official employer boards matched to your profile.'],
+              ['02', 'Align résumé to JD', 'Checks your real résumé against the JD and prepares tailored drafts.'],
+              ['03', 'Fill career-page details', 'Pre-prepares basic profile fields on supported official forms.'],
+              ['04', 'Block duplicate applies', 'Prevents repeat submissions to the same company across runs.'],
+              ['05', 'Track honest outcomes', 'Separates drafts, attempts, uncertain sends, and verified receipts.'],
+              ['06', 'You stay in control', 'Custom questions, assessments, and pause/resume stay yours.'],
+            ].map(([num, title, desc]) => (
+              <div key={num} className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-3.5 transition-transform duration-200 hover:-translate-y-0.5">
+                <span className="text-[11px] font-extrabold text-primary">{num}</span>
+                <p className="text-sm font-bold text-text-primary-light dark:text-text-primary-dark mt-1">{title}</p>
+                <p className="text-xs text-text-secondary-light dark:text-text-secondary-dark mt-0.5 leading-snug">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
         {dashboard?.recommendedPlan&&dashboard.recommendedPlan!=='free'&&dashboard.currentPlan?.toLowerCase()!==dashboard.recommendedPlan&&<Card className="p-4 border-primary/30"><p className="text-sm font-semibold">Recommended plan: {dashboard.recommendedPlan[0].toUpperCase()+dashboard.recommendedPlan.slice(1)}</p><p className="text-xs text-text-secondary-light dark:text-text-secondary-dark">This is a recommendation, not a payment or an automatic plan change.</p><Button size="sm" variant="outline" className="mt-2" onClick={()=>navigate(ROUTES.SUBSCRIPTIONS+'?plan='+dashboard.recommendedPlan)}>Compare plan</Button></Card>}
         <DashboardJobs key={user?.id} onSavedChange={()=>setWatchlistRevision(n=>n+1)} />
         <SavedJobsWatchlist key={user?.id+'-'+watchlistRevision} />
