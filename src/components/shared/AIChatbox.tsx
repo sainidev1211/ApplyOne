@@ -47,14 +47,15 @@ export function AIChatbox() {
   const signedIn=!!user&&role?.toUpperCase()!=='ADMIN',userKey=signedIn?user!.id:'guest';
   const route=useLocation();
   const [isOpen,setIsOpen]=useState(false);
-  const welcome=():Message=>({id:'welcome',sender:'ai',text:'Hi! I’m your ApplyOne assistant. Ask what your plan includes, compare prices, browse jobs, or get resume and application guidance.',timestamp:new Date()});
+  const welcome=():Message=>({id:'welcome',sender:'ai',text:'Hi! I’m your ApplyOne assistant. Ask about your saved profile, resume, plan limits, saved jobs, application results, or compare plans.',timestamp:new Date()});
   const [messages,setMessages]=useState<Message[]>(()=>[welcome()]);
   const [inputValue,setInputValue]=useState('');
   const [isTyping,setIsTyping]=useState(false);
   const [access,setAccess]=useState<ServiceAccess|null>(null);
   const [accessError,setAccessError]=useState(false);
+  const [aiActive,setAiActive]=useState(false);
   const messagesEndRef=useRef<HTMLDivElement|null>(null),generation=useRef(0),inflight=useRef(false);
-  useEffect(()=>{generation.current++;inflight.current=false;setMessages([welcome()]);setAccess(null);setInputValue('');setIsTyping(false);setAccessError(false);},[userKey]);
+  useEffect(()=>{generation.current++;inflight.current=false;setMessages([welcome()]);setAccess(null);setInputValue('');setIsTyping(false);setAccessError(false);setAiActive(false);},[userKey]);
   useEffect(()=>{
     if(!isOpen)return;
     const g=generation.current;setAccessError(false);
@@ -64,10 +65,12 @@ export function AIChatbox() {
   const send=async(value:string)=>{
     const content=value.trim().slice(0,1200);if(!content||inflight.current)return;
     const g=generation.current;inflight.current=true;setIsTyping(true);setInputValue('');
+    const history=messages.filter(m=>m.id!=='welcome'&&!m.id.startsWith('error-')).slice(-6).map(m=>({role:(m.sender==='user'?'user':'assistant') as 'user'|'assistant',content:m.text.slice(0,600)}));
     setMessages(prev=>[...prev,{id:'user-'+Date.now(),sender:'user',text:content,timestamp:new Date()}]);
     try {
-      const reply=await planAssistantApi.reply(signedIn,content);
+      const reply=await planAssistantApi.reply(signedIn,content,history);
       if(g!==generation.current)return;
+      setAiActive(reply.aiPowered===true);
       setMessages(prev=>[...prev,{id:'assistant-'+Date.now(),sender:'ai',text:reply.content,actions:reply.actions,timestamp:new Date()}]);
       const refreshed=await planAssistantApi.access(signedIn).catch(()=>null);
       if(g===generation.current)setAccess(refreshed);
@@ -124,7 +127,7 @@ export function AIChatbox() {
                     <h3 className="font-bold text-sm">ApplyOne Assistant</h3>
                     <span className="text-[10px] text-blue-100 flex items-center gap-1.5">
                       <span className="h-1.5 w-1.5 rounded-full bg-blue-200" />
-                      {access?.plan||(accessError?"Access unverified":signedIn?"Checking plan":"Guest")} {access?.paid&&access.billingPeriod==="DAY"?" · 24-hour pass":""}
+                      {access?.plan||(accessError?"Access unverified":signedIn?"Checking plan":"Guest")} {access?.paid&&access.billingPeriod==="DAY"?" · 24-hour pass":""}{aiActive?" · Groq AI":""}
                     </span>
                   </div>
                 </div>
@@ -138,7 +141,7 @@ export function AIChatbox() {
 
               <div className="px-3 py-2 border-b text-xs space-y-2">
                 {access?.limits&&<p>{access.limits.matches} matches / {access.limits.matchPeriod} · {access.limits.attempts} attempts / {access.limits.attemptPeriod}</p>}
-                <div className="flex flex-wrap gap-1.5">{['What can I use?', 'Compare plans', signedIn?'My results':'Find jobs',signedIn?'Automation status':'How does automation work?'].map(q=><button key={q} type="button" disabled={isTyping} onClick={()=>void send(q)} className="text-primary border rounded-lg px-2 py-1 text-[11px]">{q}</button>)}</div>
+                <div className="flex flex-wrap gap-1.5">{[signedIn?'My profile summary':'What can I use?', 'Compare plans', signedIn?'My results':'Find jobs',signedIn?'Automation status':'How does automation work?'].map(q=><button key={q} type="button" disabled={isTyping} onClick={()=>void send(q)} className="text-primary border rounded-lg px-2 py-1 text-[11px]">{q}</button>)}</div>
               </div>
               {/* Chat Messages Feed with Avatars */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-slate-50/50 dark:bg-bg-dark/40">

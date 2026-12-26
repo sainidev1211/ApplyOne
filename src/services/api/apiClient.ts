@@ -73,10 +73,10 @@ async function apiFormData<T>(path: string, formData: FormData): Promise<T> {
 
 export interface ServiceAction {key:string;label:string;path:string}
 export interface ServiceAccess {plan:string;paid:boolean;authenticated:boolean;billingPeriod?:'DAY'|'MONTH';expiresAt?:string;limits?:{matches:number;attempts:number;matchPeriod:string;attemptPeriod:string}|null;services:ServiceAction[]}
-export interface AssistantReply {content:string;plan:string;paid:boolean;actions:ServiceAction[]}
+export interface AssistantReply {content:string;plan:string;paid:boolean;actions:ServiceAction[];provider?:'groq'|'assistant';aiPowered?:boolean}
 export const planAssistantApi = {
  access: (signedIn:boolean)=>apiFetch<ServiceAccess>(signedIn?'/chat/access':'/chat/public/access'),
- reply: (signedIn:boolean,content:string)=>apiFetch<AssistantReply>(signedIn?'/chat/assistant':'/chat/public',{method:'POST',body:JSON.stringify({content})}),
+ reply: (signedIn:boolean,content:string,messages?:Array<{role:'user'|'assistant';content:string}>)=>apiFetch<AssistantReply>(signedIn?'/chat/assistant':'/chat/public',{method:'POST',body:JSON.stringify({content,...(messages?.length?{messages}:{})})}),
 };
 // ---------------------------------------------------------------------------
 // Subscriptions

@@ -9,7 +9,7 @@ import { AgentModule } from '../agent/agent.module.js';
 import { PlanAssistantService } from './plan-assistant.service.js';
 
 @Module({
-  imports: [AgentModule],
+  imports: [AgentModule, AiModule],
   controllers: [ChatController, PublicChatController],
   providers: [ChatService, PlanAssistantService, PrismaService],
 })
