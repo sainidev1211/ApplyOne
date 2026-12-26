@@ -10,51 +10,76 @@ declare global {
 
 type Props = {
   planId: string;
+  billingPeriod?: 'DAY' | 'MONTH';
   onSuccess?: (data: any) => void;
   onError?: (err: any) => void;
 };
 
 function loadScript(src: string) {
   return new Promise<void>((resolve, reject) => {
-    if (document.querySelector(`script[src="${src}"]`)) return resolve();
+    if (window.Razorpay) return resolve();
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) existing.remove();
     const s = document.createElement('script');
     s.src = src;
-    s.onload = () => resolve();
-    s.onerror = (e) => reject(e);
+    s.async = true;
+    const timer = window.setTimeout(() => {
+      s.remove();
+      reject(new Error('Razorpay checkout did not load.'));
+    }, 12000);
+    s.onload = () => {
+      clearTimeout(timer);
+      if (window.Razorpay) resolve();
+      else reject(new Error('Razorpay checkout is unavailable.'));
+    };
+    s.onerror = () => {
+      clearTimeout(timer);
+      s.remove();
+      reject(new Error('Razorpay checkout is unavailable.'));
+    };
     document.body.appendChild(s);
   });
 }
 
-export const RazorpayCheckout: React.FC<Props> = ({ planId, onSuccess, onError }) => {
+export const RazorpayCheckout: React.FC<Props> = ({ planId, billingPeriod = 'MONTH', onSuccess, onError }) => {
   const handleClick = async () => {
     try {
       await loadScript('https://checkout.razorpay.com/v1/checkout.js');
 
-      // Create session on backend (trusted pricing)
       const successUrl = window.location.href;
       const cancelUrl = window.location.href;
 
-      const session = await paymentsApi.createSession({
+      const order = await paymentsApi.createSession({
         planId,
         provider: 'RAZORPAY',
+        billingPeriod,
         successUrl,
         cancelUrl,
       });
 
-      // session contains paymentId and sessionId (Razorpay order id)
-      const orderId = session.sessionId;
-      const amount = session.meta?.order?.amount ?? session.amount; // paise
-      const currency = session.meta?.order?.currency ?? session.currency ?? 'INR';
+      const isTest = order.testMode === true;
+      const keyPattern = isTest ? /^rzp_test_[A-Za-z0-9]+$/ : /^rzp_live_[A-Za-z0-9]+$/;
+      if (
+        !keyPattern.test(order.keyId || '') ||
+        !/^order_[A-Za-z0-9]+$/.test(order.orderId || '') ||
+        !Number.isSafeInteger(order.amount) ||
+        order.currency !== 'INR'
+      ) {
+        throw new Error('Checkout configuration mismatch.');
+      }
 
       const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
-        amount,
-        currency,
-        order_id: orderId,
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
         handler: async (response: any) => {
           try {
             const v = await paymentsApi.verifyRazorpay(response);
-            if (!v || !v.success) throw new Error('Verification failed');
+            const expectedStatus = isTest ? 'TEST_CAPTURED' : 'SUCCESS';
+            if (!v || v.status !== expectedStatus || v.testMode !== isTest) {
+              throw new Error('Verification failed');
+            }
             onSuccess?.(v);
           } catch (err) {
             onError?.(err);
@@ -67,6 +92,9 @@ export const RazorpayCheckout: React.FC<Props> = ({ planId, onSuccess, onError }
       };
 
       const rzp = new window.Razorpay(options);
+      rzp.on('payment.failed', (resp: any) => {
+        onError?.({ message: resp?.error?.description || 'Payment failed.' });
+      });
       rzp.open();
     } catch (err) {
       onError?.(err);

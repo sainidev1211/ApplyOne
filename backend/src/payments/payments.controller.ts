@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Body,
+  Header,
   UseGuards,
   Request,
 } from '@nestjs/common';
@@ -23,8 +24,17 @@ export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 
   @Get('checkout-config')
+  @Header('Cache-Control', 'no-store')
   @UseGuards(JwtAuthGuard)
   checkoutConfig() { return this.paymentsService.getCheckoutConfig(); }
+
+  @Get('diagnostics')
+  @Header('Cache-Control', 'no-store')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Admin: Non-secret payment gateway and worker readiness diagnostics' })
+  diagnostics() { return this.paymentsService.getCheckoutDiagnostics(); }
 
   @Post('create-session')
   @ApiBearerAuth()

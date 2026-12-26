@@ -6,12 +6,79 @@ function liveConfigured(env=process.env){
    /^rzp_live_[A-Za-z0-9]+$/.test(env.RAZORPAY_KEY_ID||'')&&!!env.RAZORPAY_KEY_SECRET&&!!env.RAZORPAY_WEBHOOK_SECRET;
 }
 function gatewayMode(env=process.env){return liveConfigured(env)?'LIVE':testEnabled(env)?'TEST':null;}
+async function liveReadinessDiagnostics(connection,env=process.env,now=new Date()){
+ const mode=gatewayMode(env)||'UNAVAILABLE';
+ const checks={
+  razorpayTestModeIsFalse:env.RAZORPAY_TEST_MODE==='false',
+  liveKeyFormatValid:/^rzp_live_[A-Za-z0-9]+$/.test(env.RAZORPAY_KEY_ID||''),
+  razorpayKeySecretPresent:!!env.RAZORPAY_KEY_SECRET,
+  razorpayWebhookSecretPresent:!!env.RAZORPAY_WEBHOOK_SECRET,
+  enableNewCheckout:env.ENABLE_NEW_CHECKOUT==='true',
+  enableLiveCheckout:env.ENABLE_LIVE_CHECKOUT==='true',
+  paidAutomationReady:env.APPLYONE_PAID_AUTOMATION_READY==='true',
+  allowLiveSubmissions:env.AGENT_ALLOW_LIVE_SUBMISSIONS==='true',
+  allowBackgroundSubmissions:env.AGENT_ALLOW_BACKGROUND_SUBMISSIONS==='true',
+  automationModeExternal:env.APPLYONE_AUTOMATION_MODE==='external',
+  workerRecordPresent:false,
+  workerModeAuthorizedOnly:false,
+  workerStateHealthy:false,
+  workerHeartbeatFresh:false,
+  workerLastSuccessFresh:false,
+  controlNotPaused:false,
+  controlNotDryRun:false,
+ };
+ const reasons=[];
+ if(!checks.razorpayTestModeIsFalse)reasons.push('RAZORPAY_TEST_MODE must be false for live checkout');
+ if(!checks.liveKeyFormatValid)reasons.push('RAZORPAY_KEY_ID must be a valid live key');
+ if(!checks.razorpayKeySecretPresent)reasons.push('RAZORPAY_KEY_SECRET is missing');
+ if(!checks.razorpayWebhookSecretPresent)reasons.push('RAZORPAY_WEBHOOK_SECRET is missing');
+ if(!checks.enableNewCheckout)reasons.push('ENABLE_NEW_CHECKOUT must be true');
+ if(!checks.enableLiveCheckout)reasons.push('ENABLE_LIVE_CHECKOUT must be true');
+ if(!checks.paidAutomationReady)reasons.push('APPLYONE_PAID_AUTOMATION_READY must be true');
+ if(!checks.allowLiveSubmissions)reasons.push('AGENT_ALLOW_LIVE_SUBMISSIONS must be true');
+ if(!checks.allowBackgroundSubmissions)reasons.push('AGENT_ALLOW_BACKGROUND_SUBMISSIONS must be true');
+ if(!checks.automationModeExternal)reasons.push('APPLYONE_AUTOMATION_MODE must be external');
+ let workerStatus=null,controlStatus=null;
+ if(reasons.length===0){
+  try{
+   const [worker,control]=await Promise.all([
+    connection.collection('application_agent_headless_worker').findOne({_id:'singleton-cycle'}),
+    connection.collection('application_agent_control').findOne({_id:'global'}),
+   ]);
+   checks.workerRecordPresent=!!worker;
+   checks.workerModeAuthorizedOnly=worker?.mode==='AUTHORIZED_ONLY';
+   checks.workerStateHealthy=!!worker&&['RUNNING','COMPLETED'].includes(worker.state);
+   checks.workerHeartbeatFresh=!!worker&&worker.heartbeatAt instanceof Date&&now-worker.heartbeatAt<180000&&worker.heartbeatAt<=now;
+   checks.workerLastSuccessFresh=!!worker&&worker.lastSuccessfulAt instanceof Date&&now-worker.lastSuccessfulAt<600000&&worker.lastSuccessfulAt<=now;
+   checks.controlNotPaused=control?.paused===false;
+   checks.controlNotDryRun=control?.dryRun===false;
+   workerStatus=worker?{
+    mode:typeof worker.mode==='string'?worker.mode:null,
+    state:typeof worker.state==='string'?worker.state:null,
+    heartbeatAgeMs:worker.heartbeatAt instanceof Date?now-worker.heartbeatAt:null,
+    lastSuccessAgeMs:worker.lastSuccessfulAt instanceof Date?now-worker.lastSuccessfulAt:null,
+   }:null;
+   controlStatus=control?{
+    paused:typeof control.paused==='boolean'?control.paused:null,
+    dryRun:typeof control.dryRun==='boolean'?control.dryRun:null,
+   }:null;
+   if(!checks.workerRecordPresent)reasons.push('Independent worker heartbeat record not found');
+   else{
+    if(!checks.workerModeAuthorizedOnly)reasons.push('Independent worker mode is not AUTHORIZED_ONLY');
+    if(!checks.workerStateHealthy)reasons.push('Independent worker state is not RUNNING or COMPLETED');
+    if(!checks.workerHeartbeatFresh)reasons.push('Independent worker heartbeat is stale or invalid');
+    if(!checks.workerLastSuccessFresh)reasons.push('Independent worker last successful cycle is stale or invalid');
+   }
+   if(!checks.controlNotPaused)reasons.push('Automation control is paused or missing');
+   if(!checks.controlNotDryRun)reasons.push('Automation control dryRun must be false');
+  }catch{
+   reasons.push('Unable to query automation worker readiness state');
+  }
+ }
+ return {ready:reasons.length===0,mode,checks,reasons,worker:workerStatus,control:controlStatus};
+}
 async function liveReady(connection,env=process.env,now=new Date()){
- if(!liveConfigured(env)||env.ENABLE_NEW_CHECKOUT!=='true'||env.ENABLE_LIVE_CHECKOUT!=='true'||env.APPLYONE_PAID_AUTOMATION_READY!=='true'||env.AGENT_ALLOW_LIVE_SUBMISSIONS!=='true'||env.AGENT_ALLOW_BACKGROUND_SUBMISSIONS!=='true'||env.APPLYONE_AUTOMATION_MODE!=='external')return false;
- try{
-  const [worker,control]=await Promise.all([connection.collection('application_agent_headless_worker').findOne({_id:'singleton-cycle'}),connection.collection('application_agent_control').findOne({_id:'global'})]);
-  return !!(worker&&worker.mode==='AUTHORIZED_ONLY'&&['RUNNING','COMPLETED'].includes(worker.state)&&worker.heartbeatAt instanceof Date&&now-worker.heartbeatAt<180000&&worker.heartbeatAt<=now&&worker.lastSuccessfulAt instanceof Date&&now-worker.lastSuccessfulAt<600000&&worker.lastSuccessfulAt<=now&&control?.paused===false&&control.dryRun===false);
- }catch{return false;}
+ return (await liveReadinessDiagnostics(connection,env,now)).ready;
 }
 function matchesLiveCapture(record,entity,order){
  return record?.testMode===false&&typeof record.id==='string'&&typeof record.userId==='string'&&typeof record.planId==='string'&&
@@ -62,4 +129,4 @@ async function revokeRefundedCapture(payments,subscriptions,paymentId,orderId){
  await cancelRefundedSubscription(subscriptions,current);
  return true;
 }
-module.exports={liveConfigured,gatewayMode,liveReady,matchesLiveCapture,settleLiveCapture,revokeRefundedCapture};
+module.exports={liveConfigured,gatewayMode,liveReadinessDiagnostics,liveReady,matchesLiveCapture,settleLiveCapture,revokeRefundedCapture};

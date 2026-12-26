@@ -1,8 +1,11 @@
-// A build without VITE_API_URL must never send a production user's credentials
-// to their own localhost, a preview deployment, or an arbitrary fallback host.
-export const PRODUCTION_API_ORIGIN = 'https://applyone-backend.onrender.com';
-const productionHosts = new Set(['applyone.co.in', 'www.applyone.co.in']);
+// Production builds must explicitly set VITE_API_URL to the verified HTTPS
+// backend origin (never a legacy Render fallback, guessed host, or localhost).
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+function isLegacyRenderHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === 'onrender.com' || host.endsWith('.onrender.com');
+}
 
 export function resolveApiBase(configured?: string, browserOrigin?: string): string | null {
   let page: URL | undefined;
@@ -11,13 +14,12 @@ export function resolveApiBase(configured?: string, browserOrigin?: string): str
   const raw = configured?.trim();
   if (!raw) {
     if (isLocal) return 'http://localhost:3000/api/v1';
-    if (page?.protocol === 'https:' && productionHosts.has(page.hostname))
-      return `${PRODUCTION_API_ORIGIN}/api/v1`;
     return null;
   }
   try {
     const backend = new URL(raw);
     if (backend.username || backend.password || backend.search || backend.hash) return null;
+    if (isLegacyRenderHost(backend.hostname)) return null;
     if (loopbackHosts.has(backend.hostname) && !isLocal) return null;
     if (backend.protocol !== 'https:' &&
         !(backend.protocol === 'http:' && isLocal && loopbackHosts.has(backend.hostname))) return null;

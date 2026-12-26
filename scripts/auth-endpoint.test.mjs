@@ -1,16 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveApiBase, PRODUCTION_API_ORIGIN } from '../src/config/apiEndpoint.ts';
+import { resolveApiBase } from '../src/config/apiEndpoint.ts';
 import { parseGoogleConfig } from '../src/config/googleAuth.ts';
 
 const web = 'https://www.applyone.co.in';
 const apex = 'https://applyone.co.in';
 const local = 'http://localhost:3000';
-const remote = PRODUCTION_API_ORIGIN;
+const remote = 'https://verified-api.example.com';
 
-test('production auth uses the verified HTTPS API; never an end-user localhost fallback', () => {
-  assert.equal(resolveApiBase(undefined, web), remote + '/api/v1');
-  assert.equal(resolveApiBase(undefined, apex), remote + '/api/v1');
+test('production auth requires explicit verified HTTPS API; never falls back to legacy Render or localhost', () => {
+  assert.equal(resolveApiBase(undefined, web), null);
+  assert.equal(resolveApiBase(undefined, apex), null);
+  assert.equal(resolveApiBase('', web), null);
+  assert.equal(resolveApiBase('https://applyone-backend.onrender.com', web), null);
+  assert.equal(resolveApiBase('https://applyone-backend.onrender.com/api/v1', web), null);
   assert.equal(resolveApiBase('http://localhost:3002', web), null);
   assert.equal(resolveApiBase('https://127.0.0.1:3002', web), null);
   assert.equal(resolveApiBase('http://unsafe.example', web), null);

@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {gatewayMode,liveReady,matchesLiveCapture,settleLiveCapture,revokeRefundedCapture}=require('../../src/payments/live-checkout.js');
+const {gatewayMode,liveReadinessDiagnostics,liveReady,matchesLiveCapture,settleLiveCapture,revokeRefundedCapture}=require('../../src/payments/live-checkout.js');
 const env={ENABLE_NEW_CHECKOUT:'true',ENABLE_LIVE_CHECKOUT:'true',RAZORPAY_TEST_MODE:'false',RAZORPAY_KEY_ID:'rzp_live_mock',RAZORPAY_KEY_SECRET:'mock',RAZORPAY_WEBHOOK_SECRET:'mock',APPLYONE_PAID_AUTOMATION_READY:'true',AGENT_ALLOW_LIVE_SUBMISSIONS:'true',AGENT_ALLOW_BACKGROUND_SUBMISSIONS:'true',APPLYONE_AUTOMATION_MODE:'external'};
 const now=new Date('2026-12-25T00:00:00Z');
 const worker={mode:'AUTHORIZED_ONLY',state:'COMPLETED',heartbeatAt:now,lastSuccessfulAt:now};
@@ -15,6 +15,30 @@ test('live checkout requires live credentials plus explicit ready flags and real
 const record={_id:'mongo',id:'my-order-receipt',userId:'candidate',planId:'professional',testMode:false,razorpayOrderId:'order_xyz',currency:'INR',amount:299,status:'PENDING'};
 const entity={id:'pay_xyz',order_id:'order_xyz',status:'captured',captured:true,amount:29900,amount_refunded:0,currency:'INR'};
 const order={id:'order_xyz',status:'paid',amount:29900,amount_paid:29900,currency:'INR',receipt:record.id};
+test('live readiness diagnostics expose exact blocking reasons without leaking secrets',async()=>{
+ const secretEnv={...env,RAZORPAY_KEY_ID:'rzp_live_SECRETKEY123',RAZORPAY_KEY_SECRET:'top-secret-value',RAZORPAY_WEBHOOK_SECRET:'webhook-secret-value',ENABLE_LIVE_CHECKOUT:'false'};
+ const diag=await liveReadinessDiagnostics(connection(),secretEnv,now);
+ assert.equal(diag.ready,false);
+ assert.equal(diag.checks.enableLiveCheckout,false);
+ assert.equal(diag.checks.razorpayKeySecretPresent,true);
+ assert.equal(diag.checks.razorpayWebhookSecretPresent,true);
+ assert.ok(diag.reasons.some(r=>r.includes('ENABLE_LIVE_CHECKOUT')));
+ const serialized=JSON.stringify(diag);
+ assert.ok(!serialized.includes('SECRETKEY123'));
+ assert.ok(!serialized.includes('top-secret-value'));
+ assert.ok(!serialized.includes('webhook-secret-value'));
+ const staleDiag=await liveReadinessDiagnostics(connection(worker,{paused:true,dryRun:true}),env,new Date(+now+200000));
+ assert.equal(staleDiag.ready,false);
+ assert.equal(staleDiag.checks.workerHeartbeatFresh,false);
+ assert.equal(staleDiag.checks.controlNotPaused,false);
+ assert.equal(staleDiag.checks.controlNotDryRun,false);
+ assert.equal(staleDiag.worker.state,'COMPLETED');
+ assert.equal(staleDiag.control.paused,true);
+ assert.equal(staleDiag.control.dryRun,true);
+ const okDiag=await liveReadinessDiagnostics(connection(),env,now);
+ assert.equal(okDiag.ready,true);
+ assert.deepEqual(okDiag.reasons,[]);
+});
 test('live capture requires exact amount, paid order, receipt, no refund and non-test record',()=>{
  assert.equal(matchesLiveCapture(record,entity,order),true);
  for(const e of [{amount:1},{amount_refunded:1},{status:'authorized'},{currency:'USD'},{order_id:'other'}])assert.equal(matchesLiveCapture(record,{...entity,...e},order),false);

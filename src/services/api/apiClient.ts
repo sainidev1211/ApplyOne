@@ -11,6 +11,25 @@ import { apiUrl } from '@/config/apiEndpoint';
 // Core fetch wrapper
 // ---------------------------------------------------------------------------
 
+async function parseApiJson<T>(res: Response): Promise<T> {
+  let body: any;
+  try {
+    if (!res.headers.get('content-type')?.toLowerCase().includes('application/json')) {
+      throw new Error('Non-JSON response');
+    }
+    body = await res.json();
+  } catch {
+    throw new Error('The API returned an unexpected response. Please try again later.');
+  }
+
+  if (!res.ok) {
+    throw new Error(typeof body?.message === 'string' ? body.message : `API error ${res.status}`);
+  }
+
+  // Unwrap envelope: { success, data, ... }
+  return (body.data ?? body) as T;
+}
+
 async function apiFetch<T>(
   path: string,
   options: RequestInit = {}
@@ -26,18 +45,12 @@ async function apiFetch<T>(
   }
 
   const res = await fetch(apiUrl(path), {
+    credentials: 'omit',
     ...options,
     headers,
   });
 
-  const body = await res.json();
-
-  if (!res.ok) {
-    throw new Error(body.message || `API error ${res.status}`);
-  }
-
-  // Unwrap envelope: { success, data, ... }
-  return (body.data ?? body) as T;
+  return parseApiJson<T>(res);
 }
 
 async function apiFormData<T>(path: string, formData: FormData): Promise<T> {
@@ -50,15 +63,12 @@ async function apiFormData<T>(path: string, formData: FormData): Promise<T> {
 
   const res = await fetch(apiUrl(path), {
     method: 'POST',
+    credentials: 'omit',
     headers,
     body: formData,
   });
 
-  const body = await res.json();
-  if (!res.ok) {
-    throw new Error(body.message || `API error ${res.status}`);
-  }
-  return (body.data ?? body) as T;
+  return parseApiJson<T>(res);
 }
 
 export interface ServiceAction {key:string;label:string;path:string}
@@ -200,7 +210,7 @@ export const usersApi = {
 // Payments
 // ---------------------------------------------------------------------------
 export const paymentsApi = {
-  checkoutConfig: () => apiFetch<{enabled:boolean;mode:string;reason:string;plans:Array<{id:string;name:string;amount:number;currency:string;billingPeriod:'DAY'|'MONTH'}>}>('/payments/checkout-config'),
+  checkoutConfig: () => apiFetch<{enabled:boolean;mode:string;reason:string;plans:Array<{id:string;slug?:string;name:string;amount:number;currency:string;billingPeriod:'DAY'|'MONTH'}>}>('/payments/checkout-config', { cache: 'no-store' }),
   createSession: (dto: { planId: string; provider: string; billingPeriod?:'DAY'|'MONTH'; couponCode?: string; successUrl: string; cancelUrl: string; }) =>
     apiFetch<any>('/payments/create-session', {
       method: 'POST',
@@ -211,7 +221,8 @@ export const paymentsApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  getHistory: () => apiFetch<any>('/payments/history'),
+  getHistory: () => apiFetch<any>('/payments/history', { cache: 'no-store' }),
+  getDiagnostics: () => apiFetch<any>('/payments/diagnostics', { cache: 'no-store' }),
 };
 
 // ---------------------------------------------------------------------------

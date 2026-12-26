@@ -6,7 +6,7 @@ import { CreatePaymentSessionDto, RefundPaymentDto } from './dto/payment.dto.js'
 import { StripeProvider } from './providers/stripe.provider.js';
 import { RazorpayProvider } from './providers/razorpay.provider.js';
 import { amountForPlan, billingPeriod } from './test-checkout.js';
-import { gatewayMode, liveReady } from './live-checkout.js';
+import { gatewayMode, liveConfigured, liveReadinessDiagnostics, liveReady } from './live-checkout.js';
 import { entitlement } from '../agent/entitlement.js';
 import { CouponsService } from '../coupons/coupons.service.js';
 import { Payment, PaymentDocument } from './schemas/payment.schema.js';
@@ -27,8 +27,27 @@ export class PaymentsService {
   async getCheckoutConfig() {
     const mode=gatewayMode();
     if(!mode || (mode==='LIVE'&&!await liveReady(this.paymentModel.db))) return {enabled:false,mode:mode||'UNAVAILABLE',reason:'Secure paid checkout is not available until the payment gateway and independent automation service are ready. Manual tools remain free.',plans:[]};
-    const plans=(await this.planModel.find({status:'ACTIVE'}).lean()).filter(p=>amountForPlan(p)!==null).flatMap(p=>['DAY','MONTH'].map(period=>({id:p.id,name:p.name,billingPeriod:period,amount:amountForPlan(p,period),currency:'INR'})));
+    const plans=(await this.planModel.find({status:'ACTIVE'}).lean()).filter(p=>amountForPlan(p)!==null).flatMap(p=>['DAY','MONTH'].map(period=>({id:p.id,slug:p.slug,name:p.name,billingPeriod:period,amount:amountForPlan(p,period),currency:'INR'})));
     return {enabled:plans.length>0,mode,reason:plans.length?'':'No approved active INR plans.',plans};
+  }
+
+  async getCheckoutDiagnostics() {
+    const mode=gatewayMode()||'UNAVAILABLE';
+    const live=await liveReadinessDiagnostics(this.paymentModel.db);
+    let activeApprovedPlans=0;
+    try{
+      const plans=await this.planModel.find({status:'ACTIVE'}).lean();
+      activeApprovedPlans=plans.filter(p=>amountForPlan(p)!==null).length;
+    }catch{activeApprovedPlans=0;}
+    return {
+      mode,
+      gatewayConfigured:mode!=='UNAVAILABLE',
+      liveGatewayConfigured:liveConfigured(),
+      testModeEnabled:mode==='TEST',
+      activeApprovedPlans,
+      checkoutAvailable:mode==='TEST'?activeApprovedPlans>0:(live.ready&&activeApprovedPlans>0),
+      live,
+    };
   }
 
   async createSession(user: {id:string;role?:string}, dto: CreatePaymentSessionDto) {
