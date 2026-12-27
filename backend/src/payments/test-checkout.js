@@ -4,10 +4,11 @@ const prices=Object.freeze({professional:299,premium:399,elite:499});
 const dayPrices=Object.freeze({professional:12,premium:16,elite:20});
 const dayAttempts=Object.freeze({professional:2,premium:3,elite:5});
 const billingPeriod=value=>value==null||value==='MONTH'?'MONTH':value==='DAY'?'DAY':null;
+const clean=v=>typeof v==='string'?v.trim():'';
 function enabled(env=process.env){
-  return env.ENABLE_NEW_CHECKOUT==='true' && env.RAZORPAY_TEST_MODE==='true' &&
-    /^rzp_test_[A-Za-z0-9]+$/.test(env.RAZORPAY_KEY_ID||'') &&
-    !!env.RAZORPAY_KEY_SECRET && !!env.RAZORPAY_WEBHOOK_SECRET;
+  return clean(env.ENABLE_NEW_CHECKOUT)==='true' && clean(env.RAZORPAY_TEST_MODE)==='true' &&
+    /^rzp_test_[A-Za-z0-9]+$/.test(clean(env.RAZORPAY_KEY_ID)) &&
+    !!clean(env.RAZORPAY_KEY_SECRET) && !!clean(env.RAZORPAY_WEBHOOK_SECRET);
 }
 function amountForPlan(plan,period='MONTH'){
   const price=prices[plan?.slug];

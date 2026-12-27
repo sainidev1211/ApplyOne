@@ -8,7 +8,7 @@ import { gatewayMode } from '../live-checkout.js';
 export class RazorpayProvider implements IPaymentProvider {
   private ensureClient() {
     if (!gatewayMode()) throw new UnauthorizedException('Authorized Razorpay checkout is not configured.');
-    return new Razorpay({key_id:process.env.RAZORPAY_KEY_ID!,key_secret:process.env.RAZORPAY_KEY_SECRET!});
+    return new Razorpay({key_id:(process.env.RAZORPAY_KEY_ID||'').trim(),key_secret:(process.env.RAZORPAY_KEY_SECRET||'').trim()});
   }
   async createSession(params: CreatePaymentSessionParams): Promise<PaymentSessionResponse> {
     const amount=Math.round(params.amount*100);
@@ -20,7 +20,7 @@ export class RazorpayProvider implements IPaymentProvider {
   }
   async verifyPayment(params: VerifyPaymentParams): Promise<boolean> {
     if(!gatewayMode()||!params.gatewayOrderId||!params.transactionId)return false;
-    return verifyHmac(process.env.RAZORPAY_KEY_SECRET,params.gatewayOrderId+'|'+params.transactionId,params.signature);
+    return verifyHmac((process.env.RAZORPAY_KEY_SECRET||'').trim(),params.gatewayOrderId+'|'+params.transactionId,params.signature);
   }
   async fetchCapturedPayment(paymentId:string) {
     if(!/^pay_[A-Za-z0-9]+$/.test(paymentId))throw new BadRequestException('Invalid payment reference');

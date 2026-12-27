@@ -5,6 +5,7 @@ import { CreatePlanDto, UpdatePlanDto } from './dto/plan.dto.js';
 import { Plan, PlanDocument } from './schemas/plan.schema.js';
 import { PrismaService } from '../database/prisma.service.js';
 import { gatewayMode } from '../payments/live-checkout.js';
+import { amountForPlan } from '../payments/test-checkout.js';
 
 const DEFAULT_PUBLIC_PLANS = ['professional','premium','elite'].map((id,index)=>({
   id,slug:id,name:id.charAt(0).toUpperCase()+id.slice(1),description:'Proposed monthly package; checkout and paid entitlements are not enabled.',monthlyPrice:[299,399,499][index],currency:'INR',jobCredits:0,aiCredits:0,resumeCredits:0,atsCredits:0,features:['Private workspace','Role and skill matching','Reviewable application queue','Verified receipt history',`Planned daily preparation allowance: ${[3,5,10][index]}`],status:'INACTIVE',displayOrder:index+1,
@@ -92,7 +93,7 @@ export class PlansService implements OnModuleInit {
     }
 
     try {
-      const plans = await this.planModel.find({ status: 'ACTIVE' }).sort({ displayOrder: 1 }).lean();
+      const plans = (await this.planModel.find({ status: 'ACTIVE' }).sort({ displayOrder: 1 }).lean()).filter(p => amountForPlan(p) !== null);
       if (plans && plans.length > 0) {
         this.cachedPublicPlans = plans;
         this.cacheTimestamp = now;

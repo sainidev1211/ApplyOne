@@ -25,7 +25,7 @@ export class WebhooksService {
   }
   async handleRazorpayWebhook(_body:any,signature:string,rawBody?:Buffer) {
     const mode=gatewayMode();
-    if(!mode||!rawBody||!verifyHmac(process.env.RAZORPAY_WEBHOOK_SECRET,rawBody,signature))throw new UnauthorizedException('Webhook verification failed');
+    if(!mode||!rawBody||!verifyHmac((process.env.RAZORPAY_WEBHOOK_SECRET||'').trim(),rawBody,signature))throw new UnauthorizedException('Webhook verification failed');
     // Parse exactly the signed bytes, not a different request body.
     let body:any;try{body=JSON.parse(rawBody.toString('utf8'));}catch{throw new BadRequestException('Invalid webhook body');}
     if(body.event==='refund.processed'&&mode==='LIVE'){

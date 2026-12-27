@@ -5,7 +5,7 @@ import { randomUUID } from 'crypto';
 import { CreatePaymentSessionDto, RefundPaymentDto } from './dto/payment.dto.js';
 import { StripeProvider } from './providers/stripe.provider.js';
 import { RazorpayProvider } from './providers/razorpay.provider.js';
-import { amountForPlan, billingPeriod } from './test-checkout.js';
+import { amountForPlan, billingPeriod, prices } from './test-checkout.js';
 import { gatewayMode, liveConfigured, liveReadinessDiagnostics, liveReady } from './live-checkout.js';
 import { entitlement } from '../agent/entitlement.js';
 import { CouponsService } from '../coupons/coupons.service.js';
@@ -35,16 +35,31 @@ export class PaymentsService {
     const mode=gatewayMode()||'UNAVAILABLE';
     const live=await liveReadinessDiagnostics(this.paymentModel.db);
     let activeApprovedPlans=0;
+    let planChecks:Array<{slug:string;status:string;currency:string;monthlyPrice:number;expectedPrice:number|null;approved:boolean}>=[];
     try{
-      const plans=await this.planModel.find({status:'ACTIVE'}).lean();
-      activeApprovedPlans=plans.filter(p=>amountForPlan(p)!==null).length;
+      const plans=await this.planModel.find({}).lean();
+      planChecks=plans.map((p:any)=>{
+        const expectedPrice=(prices as Record<string,number>)[p.slug]??null;
+        return {slug:p.slug,status:p.status,currency:p.currency,monthlyPrice:Number(p.monthlyPrice),expectedPrice,approved:amountForPlan(p)!==null};
+      });
+      activeApprovedPlans=planChecks.filter(p=>p.approved).length;
     }catch{activeApprovedPlans=0;}
+    const testKey=(process.env.RAZORPAY_KEY_ID||'').trim();
+    const testChecks={
+      enableNewCheckout:(process.env.ENABLE_NEW_CHECKOUT||'').trim()==='true',
+      razorpayTestModeIsTrue:(process.env.RAZORPAY_TEST_MODE||'').trim()==='true',
+      testKeyFormatValid:/^rzp_test_[A-Za-z0-9]+$/.test(testKey),
+      razorpayKeySecretPresent:!!(process.env.RAZORPAY_KEY_SECRET||'').trim(),
+      razorpayWebhookSecretPresent:!!(process.env.RAZORPAY_WEBHOOK_SECRET||'').trim(),
+    };
     return {
       mode,
       gatewayConfigured:mode!=='UNAVAILABLE',
       liveGatewayConfigured:liveConfigured(),
       testModeEnabled:mode==='TEST',
       activeApprovedPlans,
+      planChecks,
+      testChecks,
       checkoutAvailable:mode==='TEST'?activeApprovedPlans>0:(live.ready&&activeApprovedPlans>0),
       live,
     };
@@ -73,7 +88,7 @@ export class PaymentsService {
       const session=await this.razorpayProvider.createSession({userId:user.id,planId:plan.id,amount:amount/100,currency:'INR',receipt:id,successUrl:'',cancelUrl:''});
       const assigned=await this.paymentModel.updateOne({_id:payment._id,status:'PENDING'},{$set:{razorpayOrderId:session.sessionId}});
       if(assigned.modifiedCount!==1)throw new Error('Payment order assignment failed');
-      return {paymentId:id,orderId:session.sessionId,keyId:process.env.RAZORPAY_KEY_ID,amount,currency:'INR',billingPeriod:period,testMode};
+      return {paymentId:id,orderId:session.sessionId,keyId:(process.env.RAZORPAY_KEY_ID||'').trim(),amount,currency:'INR',billingPeriod:period,testMode};
     }catch(_err){
       await this.paymentModel.updateOne({_id:payment._id,status:'PENDING'},{$set:{status:'FAILED',failureReason:'Order creation failed'}});
       throw new BadRequestException('Order could not be created. No payment has been confirmed.');

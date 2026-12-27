@@ -1,24 +1,25 @@
 'use strict';
 const {enabled: testEnabled,billingPeriod,dayPrices,prices}=require('./test-checkout.js');
 const DAY=86400000;
+const clean=v=>typeof v==='string'?v.trim():'';
 function liveConfigured(env=process.env){
- return env.RAZORPAY_TEST_MODE==='false'&&
-   /^rzp_live_[A-Za-z0-9]+$/.test(env.RAZORPAY_KEY_ID||'')&&!!env.RAZORPAY_KEY_SECRET&&!!env.RAZORPAY_WEBHOOK_SECRET;
+ return clean(env.RAZORPAY_TEST_MODE)==='false'&&
+   /^rzp_live_[A-Za-z0-9]+$/.test(clean(env.RAZORPAY_KEY_ID))&&!!clean(env.RAZORPAY_KEY_SECRET)&&!!clean(env.RAZORPAY_WEBHOOK_SECRET);
 }
 function gatewayMode(env=process.env){return liveConfigured(env)?'LIVE':testEnabled(env)?'TEST':null;}
 async function liveReadinessDiagnostics(connection,env=process.env,now=new Date()){
  const mode=gatewayMode(env)||'UNAVAILABLE';
  const checks={
-  razorpayTestModeIsFalse:env.RAZORPAY_TEST_MODE==='false',
-  liveKeyFormatValid:/^rzp_live_[A-Za-z0-9]+$/.test(env.RAZORPAY_KEY_ID||''),
-  razorpayKeySecretPresent:!!env.RAZORPAY_KEY_SECRET,
-  razorpayWebhookSecretPresent:!!env.RAZORPAY_WEBHOOK_SECRET,
-  enableNewCheckout:env.ENABLE_NEW_CHECKOUT==='true',
-  enableLiveCheckout:env.ENABLE_LIVE_CHECKOUT==='true',
-  paidAutomationReady:env.APPLYONE_PAID_AUTOMATION_READY==='true',
-  allowLiveSubmissions:env.AGENT_ALLOW_LIVE_SUBMISSIONS==='true',
-  allowBackgroundSubmissions:env.AGENT_ALLOW_BACKGROUND_SUBMISSIONS==='true',
-  automationModeExternal:env.APPLYONE_AUTOMATION_MODE==='external',
+  razorpayTestModeIsFalse:clean(env.RAZORPAY_TEST_MODE)==='false',
+  liveKeyFormatValid:/^rzp_live_[A-Za-z0-9]+$/.test(clean(env.RAZORPAY_KEY_ID)),
+  razorpayKeySecretPresent:!!clean(env.RAZORPAY_KEY_SECRET),
+  razorpayWebhookSecretPresent:!!clean(env.RAZORPAY_WEBHOOK_SECRET),
+  enableNewCheckout:clean(env.ENABLE_NEW_CHECKOUT)==='true',
+  enableLiveCheckout:clean(env.ENABLE_LIVE_CHECKOUT)==='true',
+  paidAutomationReady:clean(env.APPLYONE_PAID_AUTOMATION_READY)==='true',
+  allowLiveSubmissions:clean(env.AGENT_ALLOW_LIVE_SUBMISSIONS)==='true',
+  allowBackgroundSubmissions:clean(env.AGENT_ALLOW_BACKGROUND_SUBMISSIONS)==='true',
+  automationModeExternal:clean(env.APPLYONE_AUTOMATION_MODE)==='external',
   workerRecordPresent:false,
   workerModeAuthorizedOnly:false,
   workerStateHealthy:false,
